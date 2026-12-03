@@ -1,10 +1,11 @@
+import Base from "./base";
 export interface FieldConfig {
     type: any;
     immutable?: boolean;
     optional?: boolean;
     required?: boolean;
     default?: any;
-    enum?: any[];
+    enum?: readonly any[];
     max?: number;
     min?: number;
     beforeChecks?: (value: any) => any;
@@ -83,4 +84,5 @@ export type SchemaToType<S extends Record<string, any>> = {
 } & {
     [K in OptionalKeys<S>]?: InferFieldRaw<S[K]>;
 };
+export type Infer<T extends typeof Base> = SchemaToType<T['schema']>;
 export {};
