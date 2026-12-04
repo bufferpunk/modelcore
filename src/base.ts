@@ -3,6 +3,7 @@ import {
   type FieldConfig,
   type parserConfig,
   type SchemaToType,
+  type SchemaToInputType,
   type BaseConstructor,
   ModelCoreUnion,
   TypeValidationError,
@@ -73,7 +74,7 @@ export default class Base {
 
   static createFrom<T extends typeof Base>(
     this: T, 
-    obj: SchemaToType<T['schema']>,
+    obj: SchemaToInputType<T['schema']>,
     parseConfig?: parserConfig
   ): SchemaToType<T['schema']> {
     return new this(obj, parseConfig) as any;
@@ -81,7 +82,7 @@ export default class Base {
 
   static create<T extends typeof Base>(
     this: T, 
-    obj: SchemaToType<T['schema']>,
+    obj: SchemaToInputType<T['schema']>,
     parseConfig?: parserConfig
   ): SchemaToType<T['schema']> {
     return new this(obj, parseConfig) as any;

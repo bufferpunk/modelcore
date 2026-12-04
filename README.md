@@ -83,6 +83,8 @@ const user = User.createFrom({ name: 'Ana Silva', role: 'admin' });
 const user = User.create({ name: 'Ana Silva', role: 'admin' });
 ```
 
+The argument is typed by what the constructor accepts: fields with a `default` can be left out (`User.create({ name: 'Ana Silva' })`), and `coerce: true` fields also take a string or timestamp for `Date`, a numeric string for `Number`, or the constructor argument of a custom class. The returned instance always has the defaulted fields set. `Infer<typeof User>` and `InferInput<typeof User>` give you both shapes.
+
 ---
 
 ## Validation pipeline
@@ -543,8 +545,8 @@ class Base {
 
   constructor(obj: Record<string, any>, parseConfig?: parserConfig);
 
-  static createFrom<T>(obj, parseConfig?): SchemaToType<T['schema']>;
-  static create<T>(obj, parseConfig?): SchemaToType<T['schema']>;
+  static createFrom<T>(obj: SchemaToInputType<T['schema']>, parseConfig?): SchemaToType<T['schema']>;
+  static create<T>(obj: SchemaToInputType<T['schema']>, parseConfig?): SchemaToType<T['schema']>;
   static addValidationHandler(handlerName: string, handler: Function): void;
   static removeValidationHandler(handlerName: string): void;
 

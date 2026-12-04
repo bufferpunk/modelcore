@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- `Model.create()` / `createFrom()` no longer require fields that have a `default`; the runtime fills them in, as documented ("a field is considered optional if it has `optional: true`, `required: false`, or a default value").
+- The returned instance types a field with a non-null `default` as always present, also when it is marked `optional: true` (it was `T | undefined`). **Type change:** an object literal annotated as `Infer<typeof Model>` must now include those fields.
+- `coerce: true` fields accept, in `create()` / `createFrom()`, the inputs the runtime converts: a string or timestamp for `Date`, a numeric string for `Number`, and the constructor argument of a custom class.
+
+### Added
+
+- `SchemaToInputType<S>` and `InferInput<typeof Model>` for the `create()` / `createFrom()` argument type.
+
 ## [2.1.2] - 2026-12-04
 
 ### Fixed

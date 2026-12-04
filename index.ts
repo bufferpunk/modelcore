@@ -2,10 +2,12 @@ export {
   type FieldConfig,
   type SchemaDefinition,
   type SchemaToType,
+  type SchemaToInputType,
   type BaseConstructor,
   type errorObject,
   type parserConfig,
   type Infer,
+  type InferInput,
   ModelCoreUnion,
   Union
 } from "./src/typing.js";
