@@ -1,6 +1,6 @@
 {
   "name": "@bufferpunk/modelcore",
-  "version": "2.1.2",
+  "version": "2.2.0",
   "description": "A blazing fast, lightweight and Reactive Class-Based Object Modeling and data integrity framework",
   "type": "module",
   "main": "index.js",

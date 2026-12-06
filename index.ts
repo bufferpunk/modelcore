@@ -7,7 +7,8 @@ export {
   type parserConfig,
   type Infer,
   ModelCoreUnion,
-  Union
+  Union,
+  Any
 } from "./src/typing.js";
 
 export {
