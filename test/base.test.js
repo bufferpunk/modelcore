@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Base, Union, buildError, ValueError, SchemaDefinitionError, TypeValidationError } from "../index.ts";
+import { Base, Union, Any, buildError, ValueError, SchemaDefinitionError, TypeValidationError } from "../index.ts";
 
 /* Tests to verify core functionality. You can add more as needed. Send a PR to be included. */
 
@@ -949,4 +949,72 @@ test("Union(Object, String) with string value preserves string (does not run Obj
   const u = new U({ val: "hello" });
   assert.equal(typeof u.val, "string");
   assert.equal(u.val, "hello");
+});
+
+test("Any accepts supported non-container values and revalidates on set", () => {
+  class M extends Base {
+    static schema = {
+      anyField: { type: Any, optional: true }
+    };
+  }
+
+  const m = new M({});
+  assert.equal(m.anyField, undefined);
+
+  m.anyField = "hello";
+  assert.equal(m.anyField, "hello");
+  m.anyField = 42;
+  assert.equal(m.anyField, 42);
+  m.anyField = true;
+  assert.equal(m.anyField, true);
+  m.anyField = 10n;
+  assert.equal(m.anyField, 10n);
+
+  const d = new Date("2020-01-01T00:00:00Z");
+  m.anyField = d;
+  assert.equal(m.anyField, d);
+});
+
+test("Any container values require nested schema like other container types", () => {
+  class M extends Base {
+    static schema = {
+      anyField: { type: Any, optional: true },
+      anyRecord: { type: Any, optional: true, values: String }
+    };
+  }
+
+  assert.throws(() => new M({ anyField: [1, 2] }), /Missing array value configuration/);
+  assert.throws(() => new M({ anyField: { a: 1 } }), /Object properties schema definition missing/);
+
+  const m = new M({ anyRecord: { a: "x" } });
+  assert.deepEqual(m.anyRecord, { a: "x" });
+});
+
+test("Any applies hooks and respects constraints", () => {
+  class M extends Base {
+    static schema = {
+      anyField: {
+        type: Any,
+        optional: true,
+        beforeChecks: (v) => typeof v === "string" ? v.trim() : v,
+      },
+      tagged: {
+        type: Any,
+        enum: ["a", 1, true],
+      }
+    };
+  }
+
+  const m = new M({ tagged: "a", anyField: "  hi  " });
+  assert.equal(m.anyField, "hi");
+  assert.equal(m.tagged, "a");
+
+  m.tagged = 1;
+  assert.equal(m.tagged, 1);
+  assert.throws(() => { m.tagged = "nope"; }, (err) => {
+    assert.ok(err instanceof Error);
+    assert.match(err.message, /Invalid value/);
+    return true;
+  });
+  assert.throws(() => new M({ tagged: 2 }), /Invalid value/);
 });
