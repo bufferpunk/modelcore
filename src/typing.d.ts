@@ -51,9 +51,20 @@ export declare function Union<T extends readonly (abstract new (...args: any) =>
 export declare class ModelCoreUnion extends Array<any> {
     static unionTypes: readonly any[];
 }
+export declare const Any: {
+    new (): any;
+    unionTypes: [StringConstructor, NumberConstructor, BooleanConstructor, DateConstructor, ObjectConstructor, ArrayConstructor, SetConstructor, MapConstructor, BigInt64ArrayConstructor, Uint8ArrayConstructor, Int8ArrayConstructor, Uint16ArrayConstructor, Int16ArrayConstructor, Uint32ArrayConstructor, Int32ArrayConstructor, Float32ArrayConstructor, Float64ArrayConstructor, SymbolConstructor, FunctionConstructor, PromiseConstructor, WeakMapConstructor, WeakSetConstructor, RegExpConstructor, ErrorConstructor, ArrayBufferConstructor, DataViewConstructor, SharedArrayBufferConstructor, BigIntConstructor];
+    isArray(arg: any): arg is any[];
+    from<T>(arrayLike: ArrayLike<T>): T[];
+    from<T, U>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => U, thisArg?: any): U[];
+    from<T>(iterable: Iterable<T> | ArrayLike<T>): T[];
+    from<T, U>(iterable: Iterable<T> | ArrayLike<T>, mapfn: (v: T, k: number) => U, thisArg?: any): U[];
+    of<T>(...items: T[]): T[];
+    readonly [Symbol.species]: ArrayConstructor;
+};
 type UnwrapTypeConstructor<T> = T extends {
-    unionTypes: readonly any[];
-} ? InstanceType<T['unionTypes'][number]> : T extends StringConstructor ? string : T extends NumberConstructor ? number : T extends BooleanConstructor ? boolean : T extends DateConstructor ? Date : T extends SetConstructor ? Set<any> : T extends MapConstructor ? Map<any, any> : T extends ArrayConstructor ? any[] : T extends ObjectConstructor ? Record<string, any> : T extends new (...args: any[]) => infer R ? R : unknown;
+    unionTypes: readonly (infer U)[];
+} ? UnwrapTypeConstructor<U> : T extends StringConstructor ? string : T extends NumberConstructor ? number : T extends BooleanConstructor ? boolean : T extends DateConstructor ? Date : T extends BigIntConstructor ? bigint : T extends SymbolConstructor ? symbol : T extends SetConstructor ? Set<any> : T extends MapConstructor ? Map<any, any> : T extends ArrayConstructor ? any[] : T extends ObjectConstructor ? Record<string, any> : T extends abstract new (...args: any) => infer R ? R : unknown;
 type NormalizeField<T> = T extends FieldConfig ? T : {
     type: T;
 };

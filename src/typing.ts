@@ -59,21 +59,40 @@ export function Union<
   };
 }
 
+const allTypes = [String, Number, Boolean, Date, Object, Array, Set, Map,
+  BigInt64Array, Uint8Array, Int8Array, Uint16Array, Int16Array, Uint32Array, Int32Array, Float32Array, Float64Array,
+  Symbol, Function, Promise, WeakMap, WeakSet, RegExp, Error, ArrayBuffer, DataView, SharedArrayBuffer, BigInt] as const;
+
 export class ModelCoreUnion extends Array<any> {
   static unionTypes: readonly any[] = []
 }
 
+function UnionOfAllTypes<T extends readonly any[]>(...args: T) {
+  if (args.length === 0) throw new Error("Union must have at least one type");
+  return class Any extends ModelCoreUnion {
+    static override unionTypes: T = args
+    constructor() {
+      super(...args)
+      return this as InstanceType<T[number]>;
+    }
+  };
+}
+
+export const Any = UnionOfAllTypes(...allTypes);
+
 type UnwrapTypeConstructor<T> =
-  T extends { unionTypes: readonly any[] } ? InstanceType<T['unionTypes'][number]> :
+  T extends { unionTypes: readonly (infer U)[] } ? UnwrapTypeConstructor<U> :
   T extends StringConstructor ? string :
   T extends NumberConstructor ? number :
   T extends BooleanConstructor ? boolean :
   T extends DateConstructor ? Date :
+  T extends BigIntConstructor ? bigint :
+  T extends SymbolConstructor ? symbol :
   T extends SetConstructor ? Set<any> :
   T extends MapConstructor ? Map<any, any> :
   T extends ArrayConstructor ? any[] :
   T extends ObjectConstructor ? Record<string, any> :
-  T extends new (...args: any[]) => infer R ? R :
+  T extends abstract new (...args: any) => infer R ? R :
   unknown;
 
 type NormalizeField<T> = T extends FieldConfig ? T : { type: T }

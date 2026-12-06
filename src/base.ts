@@ -37,6 +37,7 @@ function coerceTo(type: any, value: any): any {
   if (type === BigInt) {
     try { return BigInt(value); } catch { return value; }
   }
+  if (type === Symbol) return Symbol(value);
   return new type(value);
 }
 
