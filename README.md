@@ -416,6 +416,23 @@ const c = new User({ identifier: true });   // throws — not String or Number
 
 `Union` accepts any number of constructors (primitives or custom classes) and validates at runtime that the value matches one of them.
 
+### `Any` type
+
+`Any` is a built-in union of the supported built-in types (`String`, `Number`, `Boolean`, `Date`, `Object`, `Array`, `Set`, `Map`, typed arrays, etc.). Use it when a field can hold any supported value while still running hooks/constraints.
+
+```typescript
+import { Base, Any, type SchemaDefinition } from '@bufferpunk/modelcore';
+
+class Event extends Base {
+  static schema = {
+    payload: { type: Any, optional: true },
+    meta: { type: Any, optional: true, values: String } // container values still need values/keys
+  } as const satisfies SchemaDefinition;
+}
+```
+
+If an `Any` field receives a container value (`Array`/`Set`/`Object`/`Map`), provide `values`/`keys`/`properties` as you would for that container type.
+
 ---
 
 ## Updating instances

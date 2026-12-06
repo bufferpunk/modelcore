@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.2.0] - 2026-12-06
+
+### Added
+
+- `Any` type for fields that accept any value as input, but still gets validate like other field types.
+- Coercion support for Symbols: `Symbol("foo")` is accepted as a valid value for `{ type: Symbol }` fields, and `coerce: true` will convert a string to a Symbol via `Symbol(string)`.
+
 ## [2.1.2] - 2026-12-04
 
 ### Fixed

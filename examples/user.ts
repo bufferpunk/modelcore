@@ -1,4 +1,4 @@
-import { Base, type FieldConfig, type SchemaDefinition, Union, ValueError, buildError, type Infer } from "../index.ts";
+import { Base, type FieldConfig, type SchemaDefinition, Union, Any, ValueError, buildError, type Infer } from "../index.ts";
 
 class Email extends String {
   /**
@@ -100,7 +100,9 @@ class User extends Base {
       optional: true,
       default: new Set(),
       values: { type: Object, keys: { name: String, date: { type: Date } } }
-    }
+    },
+    anyField: { type: Any, optional: true, default: null }, // Any type is a special type that allows any value, but still allows you to use beforeChecks and afterChecks hooks for parsing and validation.
+    anotherAnyField: { type: Any, optional: true, default: null, values: String }
   } as const satisfies SchemaDefinition;
 }
 
@@ -142,7 +144,18 @@ const user = User.createFrom({
     { make: "Honda", model: "Civic", plate_number: "XYZ789", color: "red" }
   ],
   f: "This can be a string or a number",
-  achievements: new Set([{ name: "Star Gazer", date: new Date() }])
+  achievements: new Set([{ name: "Star Gazer", date: new Date() }]),
+  anyField: 42,
+  anotherAnyField: { some: "value" },
+  // when an `Any` type field expects to receive inputs like:
+  // { some: "value" }
+  // you need to provide a `values` config for that field, so that the values can be validated and parsed as well.
+  // just like you would do for an Array, Set, Map or Object field.
+  // Otherwise, ModelCore will throw an error when it sees that the value is an object,
+  // with no schema to validate against.
+  // This is because `Any` type fields are not allowed to have nested objects or arrays,
+  // unless you explicitly provide a `values` config for them.
+  // In this example, we expected the values to be strings, so we provided `values: String` in the config.
 });
 
 // You can also use type inference like below:
