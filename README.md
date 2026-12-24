@@ -528,7 +528,9 @@ All errors extend `ModelCoreError`, which carries `source`, `path`, `expected`, 
 
 ## Performance
 
-ModelCore achieves **>200K ops/sec** on full model construction with nested containers (5 fields, 100K iterations, Node 24). Scalar-only models reach **~1.9M ops/sec**.
+ModelCore achieves **>350K ops/sec** on full model construction with nested containers (5 fields, 100K iterations, Node 24). Scalar-only models reach **~1.9M ops/sec**. 
+The numbers below are from a benchmark run on Node 24.3.1, Ubuntu 24.04, Intel® Core™ i7-7500U × 4, 8 GB RAM, 100K iterations. 
+Not a high performing machine, so performance will be better, the better the machine is.
 
 | Operation | Ops/sec |
 |---|---|---|
