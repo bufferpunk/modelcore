@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.2.1] - 2026-12-24
+
+### Improved
+
+- Reordered the types in the Union `Any`, so that check on Parent types (Object, Array, Map, Set) are done first, before the scalar types (String, Number, Boolean, Symbol). This allows for faster validation of complex objects, and avoids unnecessary coercion of scalars when the value is actually a Parent type.
+
 ## [2.2.0] - 2026-12-06
 
 ### Added
