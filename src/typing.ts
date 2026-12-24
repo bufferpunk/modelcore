@@ -59,7 +59,7 @@ export function Union<
   };
 }
 
-const allTypes = [String, Number, Boolean, Date, Object, Array, Set, Map,
+const allTypes = [Array, Set, Map, Object, String, Number, Boolean, Date,
   BigInt64Array, Uint8Array, Int8Array, Uint16Array, Int16Array, Uint32Array, Int32Array, Float32Array, Float64Array,
   Symbol, Function, Promise, WeakMap, WeakSet, RegExp, Error, ArrayBuffer, DataView, SharedArrayBuffer, BigInt] as const;
 

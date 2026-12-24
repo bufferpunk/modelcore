@@ -1,4 +1,4 @@
-import Base, { SchemaDefinition } from "../base.js";
+import { Base, SchemaDefinition } from "../index.js";
 
 class BaseModel extends Base {
   save() {

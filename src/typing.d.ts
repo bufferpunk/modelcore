@@ -53,7 +53,7 @@ export declare class ModelCoreUnion extends Array<any> {
 }
 export declare const Any: {
     new (): any;
-    unionTypes: [StringConstructor, NumberConstructor, BooleanConstructor, DateConstructor, ObjectConstructor, ArrayConstructor, SetConstructor, MapConstructor, BigInt64ArrayConstructor, Uint8ArrayConstructor, Int8ArrayConstructor, Uint16ArrayConstructor, Int16ArrayConstructor, Uint32ArrayConstructor, Int32ArrayConstructor, Float32ArrayConstructor, Float64ArrayConstructor, SymbolConstructor, FunctionConstructor, PromiseConstructor, WeakMapConstructor, WeakSetConstructor, RegExpConstructor, ErrorConstructor, ArrayBufferConstructor, DataViewConstructor, SharedArrayBufferConstructor, BigIntConstructor];
+    unionTypes: [ArrayConstructor, SetConstructor, MapConstructor, ObjectConstructor, StringConstructor, NumberConstructor, BooleanConstructor, DateConstructor, BigInt64ArrayConstructor, Uint8ArrayConstructor, Int8ArrayConstructor, Uint16ArrayConstructor, Int16ArrayConstructor, Uint32ArrayConstructor, Int32ArrayConstructor, Float32ArrayConstructor, Float64ArrayConstructor, SymbolConstructor, FunctionConstructor, PromiseConstructor, WeakMapConstructor, WeakSetConstructor, RegExpConstructor, ErrorConstructor, ArrayBufferConstructor, DataViewConstructor, SharedArrayBufferConstructor, BigIntConstructor];
     isArray(arg: any): arg is any[];
     from<T>(arrayLike: ArrayLike<T>): T[];
     from<T, U>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => U, thisArg?: any): U[];

@@ -21,6 +21,8 @@ function coerceTo(type, value) {
             return value;
         }
     }
+    if (type === Symbol)
+        return Symbol(value);
     return new type(value);
 }
 function isInvalidNumberOrDate(value) {
