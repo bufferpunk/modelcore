@@ -160,7 +160,11 @@ export default class Base {
         this.runValidate, path, Object, value, "SCHEMA_DEFINITION_ERROR"
       );
 
-      toReturn = new conf.type();
+      let realType;
+      if (isArray) realType = unionTypes ? unionTypes.find((t: any) => t === Array || t.prototype instanceof Array) : conf.type;
+      else realType = unionTypes ? unionTypes.find((t: any) => t === Set || t.prototype instanceof Set) : conf.type;
+
+      toReturn = new realType() as Function extends new (...args: any) => infer R ? R : never;
       const arrValue = isArray ? value : Array.from(value);
 
       for (let i = 0; i < arrValue.length; i++) {

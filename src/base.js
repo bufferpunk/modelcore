@@ -115,7 +115,12 @@ export default class Base {
         if (isArray || isSet) {
             if (!conf.values)
                 throw buildError(SchemaDefinitionError, `Missing array value configuration at ${path}`, this.runValidate, path, Object, value, "SCHEMA_DEFINITION_ERROR");
-            toReturn = new conf.type();
+            let realType;
+            if (isArray)
+                realType = unionTypes ? unionTypes.find((t) => t === Array || t.prototype instanceof Array) : conf.type;
+            else
+                realType = unionTypes ? unionTypes.find((t) => t === Set || t.prototype instanceof Set) : conf.type;
+            toReturn = new realType();
             const arrValue = isArray ? value : Array.from(value);
             for (let i = 0; i < arrValue.length; i++) {
                 const validated = this.runValidate(conf.values, arrValue[i], `${path}[${i}]`, isNew);

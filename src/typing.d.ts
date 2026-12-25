@@ -54,12 +54,25 @@ export declare class ModelCoreUnion extends Array<any> {
 export declare const Any: {
     new (): any;
     unionTypes: [ArrayConstructor, SetConstructor, MapConstructor, ObjectConstructor, StringConstructor, NumberConstructor, BooleanConstructor, DateConstructor, BigInt64ArrayConstructor, Uint8ArrayConstructor, Int8ArrayConstructor, Uint16ArrayConstructor, Int16ArrayConstructor, Uint32ArrayConstructor, Int32ArrayConstructor, Float32ArrayConstructor, Float64ArrayConstructor, SymbolConstructor, FunctionConstructor, PromiseConstructor, WeakMapConstructor, WeakSetConstructor, RegExpConstructor, ErrorConstructor, ArrayBufferConstructor, DataViewConstructor, SharedArrayBufferConstructor, BigIntConstructor];
+    prioritize(Type: any, index?: number): /*elided*/ any;
     isArray(arg: any): arg is any[];
     from<T>(arrayLike: ArrayLike<T>): T[];
     from<T, U>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => U, thisArg?: any): U[];
     from<T>(iterable: Iterable<T> | ArrayLike<T>): T[];
     from<T, U>(iterable: Iterable<T> | ArrayLike<T>, mapfn: (v: T, k: number) => U, thisArg?: any): U[];
     of<T>(...items: T[]): T[];
+    readonly [Symbol.species]: ArrayConstructor;
+};
+export declare function AnyPlus<T extends readonly any[]>(...args: T): {
+    new (): InstanceType<[ArrayConstructor, SetConstructor, MapConstructor, ObjectConstructor, StringConstructor, NumberConstructor, BooleanConstructor, DateConstructor, BigInt64ArrayConstructor, Uint8ArrayConstructor, Int8ArrayConstructor, Uint16ArrayConstructor, Int16ArrayConstructor, Uint32ArrayConstructor, Int32ArrayConstructor, Float32ArrayConstructor, Float64ArrayConstructor, SymbolConstructor, FunctionConstructor, PromiseConstructor, WeakMapConstructor, WeakSetConstructor, RegExpConstructor, ErrorConstructor, ArrayBufferConstructor, DataViewConstructor, SharedArrayBufferConstructor, BigIntConstructor, ...T][number]>;
+    unionTypes: [ArrayConstructor, SetConstructor, MapConstructor, ObjectConstructor, StringConstructor, NumberConstructor, BooleanConstructor, DateConstructor, BigInt64ArrayConstructor, Uint8ArrayConstructor, Int8ArrayConstructor, Uint16ArrayConstructor, Int16ArrayConstructor, Uint32ArrayConstructor, Int32ArrayConstructor, Float32ArrayConstructor, Float64ArrayConstructor, SymbolConstructor, FunctionConstructor, PromiseConstructor, WeakMapConstructor, WeakSetConstructor, RegExpConstructor, ErrorConstructor, ArrayBufferConstructor, DataViewConstructor, SharedArrayBufferConstructor, BigIntConstructor, ...T];
+    prioritize(Type: any, index?: number): /*elided*/ any;
+    isArray(arg: any): arg is any[];
+    from<T_1>(arrayLike: ArrayLike<T_1>): T_1[];
+    from<T_1, U>(arrayLike: ArrayLike<T_1>, mapfn: (v: T_1, k: number) => U, thisArg?: any): U[];
+    from<T_1>(iterable: Iterable<T_1> | ArrayLike<T_1>): T_1[];
+    from<T_1, U>(iterable: Iterable<T_1> | ArrayLike<T_1>, mapfn: (v: T_1, k: number) => U, thisArg?: any): U[];
+    of<T_1>(...items: T_1[]): T_1[];
     readonly [Symbol.species]: ArrayConstructor;
 };
 type UnwrapTypeConstructor<T> = T extends {
