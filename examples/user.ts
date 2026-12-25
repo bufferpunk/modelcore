@@ -1,4 +1,4 @@
-import { Base, type FieldConfig, type SchemaDefinition, Union, Any, ValueError, buildError, type Infer } from "../index.ts";
+import { Base, type FieldConfig, type SchemaDefinition, Union, Any, AnyPlus, ValueError, buildError, type Infer } from "../index.ts";
 
 class Email extends String {
   /**
@@ -101,8 +101,11 @@ class User extends Base {
       default: new Set(),
       values: { type: Object, keys: { name: String, date: { type: Date } } }
     },
-    anyField: { type: Any, optional: true, default: null }, // Any type is a special type that allows any value, but still allows you to use beforeChecks and afterChecks hooks for parsing and validation.
-    anotherAnyField: { type: Any, optional: true, default: null, values: String }
+    anyField: { type: Any.prioritize(Date), optional: true, default: null }, // Any type is a special type that allows any value, but still allows you to use beforeChecks and afterChecks hooks for parsing and validation.
+    anotherAnyField: { type: Any, optional: true, default: null, values: String },
+    anyPlusField: { type: AnyPlus(Email).prioritize(Email), optional: true, default: null }
+    // AnyPlus is a function that allows you to add your custom classes to the list of types that Any can accept.
+    // You can also prioritize your custom classes over the built-in types, so that they will be validated / coerced first.
   } as const satisfies SchemaDefinition;
 }
 
@@ -156,6 +159,7 @@ const user = User.createFrom({
   // This is because `Any` type fields are not allowed to have nested objects or arrays,
   // unless you explicitly provide a `values` config for them.
   // In this example, we expected the values to be strings, so we provided `values: String` in the config.
+  anyPlusField: new Email("john@example.com")
 });
 
 // You can also use type inference like below:

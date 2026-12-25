@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.3.0] - 2026-12-06
+
+### Added
+
+- `AnyPlus(...types)` to extend `Any` with custom type constructors.
+- `Any.prioritize(Type, index?)` to reorder union validation/coercion priority.
+
+### Improved
+
+- `Any` type inference now preserves the full built-in union (instead of collapsing to `unknown`), so `Any` fields infer as their supported value union.
+
 ## [2.2.1] - 2026-12-24
 
 ### Improved

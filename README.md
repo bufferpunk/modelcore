@@ -433,6 +433,21 @@ class Event extends Base {
 
 If an `Any` field receives a container value (`Array`/`Set`/`Object`/`Map`), provide `values`/`keys`/`properties` as you would for that container type.
 
+Use `AnyPlus(...)` to extend `Any` with custom constructors, and `prioritize(Type, index?)` to reorder validation priority (useful when coercion/order matters):
+
+```typescript
+import { Base, Any, AnyPlus } from '@bufferpunk/modelcore';
+
+class Email extends String {}
+
+class User extends Base {
+  static schema = {
+    anyField: { type: Any.prioritize(Date), optional: true },
+    contact: { type: AnyPlus(Email).prioritize(Email), optional: true }
+  };
+}
+```
+
 ---
 
 ## Updating instances
