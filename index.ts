@@ -8,7 +8,8 @@ export {
   type Infer,
   ModelCoreUnion,
   Union,
-  Any
+  Any,
+  AnyPlus
 } from "./src/typing.js";
 
 export {
