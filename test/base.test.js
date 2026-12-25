@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Base, Union, Any, buildError, ValueError, SchemaDefinitionError, TypeValidationError } from "../index.ts";
+import { Base, Union, Any, AnyPlus, buildError, ValueError, SchemaDefinitionError, TypeValidationError } from "../index.ts";
 
 /* Tests to verify core functionality. You can add more as needed. Send a PR to be included. */
 
@@ -951,6 +951,37 @@ test("Union(Object, String) with string value preserves string (does not run Obj
   assert.equal(u.val, "hello");
 });
 
+test("Any.prioritize moves a type to the front and returns the same class", () => {
+  class Email extends String {}
+  const MyAny = AnyPlus(Email);
+  const ret = MyAny.prioritize(Email, 0);
+  assert.equal(ret, MyAny);
+  assert.equal(MyAny.unionTypes[0], Email);
+
+  class M extends Base {
+    static schema = { value: { type: MyAny, optional: true } };
+  }
+  const m = new M({ value: new Email("a@b.com") });
+  assert.ok(m.value instanceof Email);
+});
+
+test("AnyPlus extends Any with custom constructors and validates args", () => {
+  class Email extends String {
+    constructor(v) { super(String(v).toLowerCase()); }
+  }
+  const MyAny = AnyPlus(Email);
+  assert.equal(MyAny.unionTypes.includes(Email), true);
+  assert.equal(MyAny.unionTypes.length, Any.unionTypes.length + 1);
+
+  class M extends Base {
+    static schema = { contact: { type: MyAny, optional: true } };
+  }
+  const m = new M({ contact: new Email("A@B.COM") });
+  assert.ok(m.contact instanceof Email);
+
+  assert.throws(() => AnyPlus("nope"), /AnyPlus only accepts type constructors/);
+});
+
 test("Any accepts supported non-container values and revalidates on set", () => {
   class M extends Base {
     static schema = {
@@ -979,15 +1010,20 @@ test("Any container values require nested schema like other container types", ()
   class M extends Base {
     static schema = {
       anyField: { type: Any, optional: true },
-      anyRecord: { type: Any, optional: true, values: String }
+      anyRecord: { type: Any, optional: true, values: String },
+      anyList: { type: Any, optional: true, values: String },
+      anySet: { type: Any, optional: true, values: String }
     };
   }
 
   assert.throws(() => new M({ anyField: [1, 2] }), /Missing array value configuration/);
   assert.throws(() => new M({ anyField: { a: 1 } }), /Object properties schema definition missing/);
 
-  const m = new M({ anyRecord: { a: "x" } });
+  const m = new M({ anyRecord: { a: "x" }, anyList: ["a", "b"], anySet: new Set(["c"]) });
   assert.deepEqual(m.anyRecord, { a: "x" });
+  assert.deepEqual(Array.from(m.anyList), ["a", "b"]);
+  assert.equal(m.anyList.length, 2);
+  assert.deepEqual(Array.from(m.anySet), ["c"]);
 });
 
 test("Any applies hooks and respects constraints", () => {
