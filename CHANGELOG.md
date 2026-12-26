@@ -2,7 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
-## [2.3.0] - 2026-12-06
+## [2.4.0] - 2026-12-26
+
+### Added
+
+- `Any.with(...types)` to extend `Any` with custom type constructors.
+
+### Removed
+
+- `AnyPlus(...types)` in favor of `Any.with(...types)`.
+
+### Fixed
+
+- `Any.with` and `Any.prioritize` now return a new class instead of mutating the original `Any` class, so that multiple `Any.with` calls can be used independently without affecting each other.
+
+## [2.3.0] - 2026-12-25
 
 ### Added
 
