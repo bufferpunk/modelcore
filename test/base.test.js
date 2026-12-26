@@ -982,6 +982,15 @@ test("Any.with extends Any with custom constructors and validates args", () => {
   assert.throws(() => Any.with("nope"), /Any.with only accepts type constructors/);
 });
 
+test("Passing more than one type to Any.with does not throw and adds all types to unionTypes", () => {
+  class Email extends String {}
+  class Phone extends String {}
+  const MyAny = Any.with(Email, Phone);
+  assert.equal(MyAny.unionTypes.includes(Email), true);
+  assert.equal(MyAny.unionTypes.includes(Phone), true);
+  assert.equal(MyAny.unionTypes.length, Any.unionTypes.length + 2);
+});
+
 test("Any accepts supported non-container values and revalidates on set", () => {
   class M extends Base {
     static schema = {
