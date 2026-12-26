@@ -27,10 +27,8 @@ function UnionOfAllTypes(...args) {
                 super(...args);
                 return this;
             }
-            static with(args) {
+            static with(...args) {
                 // This will create a new union type that includes the types in the current union, plus the types in args.
-                if (!Array.isArray(args))
-                    args = [args];
                 for (const arg of args) {
                     if (typeof arg !== "function")
                         throw new Error("Any.with only accepts type constructors");

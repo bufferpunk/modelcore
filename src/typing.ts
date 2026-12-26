@@ -75,9 +75,8 @@ function UnionOfAllTypes<T extends readonly any[]>(...args: T) {
       super(...args)
       return this as InstanceType<T[number]>;
     }
-    static with(args: any): typeof Any {
+    static with(...args: any[]): typeof Any {
       // This will create a new union type that includes the types in the current union, plus the types in args.
-      if (!Array.isArray(args)) args = [args];
       for (const arg of args) {
         if (typeof arg !== "function") throw new Error("Any.with only accepts type constructors");
       }

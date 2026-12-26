@@ -54,7 +54,7 @@ export declare class ModelCoreUnion extends Array<any> {
 export declare const Any: {
     new (): any;
     unionTypes: [ArrayConstructor, SetConstructor, MapConstructor, ObjectConstructor, StringConstructor, NumberConstructor, BooleanConstructor, DateConstructor, BigInt64ArrayConstructor, Uint8ArrayConstructor, Int8ArrayConstructor, Uint16ArrayConstructor, Int16ArrayConstructor, Uint32ArrayConstructor, Int32ArrayConstructor, Float32ArrayConstructor, Float64ArrayConstructor, SymbolConstructor, FunctionConstructor, PromiseConstructor, WeakMapConstructor, WeakSetConstructor, RegExpConstructor, ErrorConstructor, ArrayBufferConstructor, DataViewConstructor, SharedArrayBufferConstructor, BigIntConstructor];
-    with(args: any): /*elided*/ any;
+    with(args_0: ArrayConstructor, args_1: SetConstructor, args_2: MapConstructor, args_3: ObjectConstructor, args_4: StringConstructor, args_5: NumberConstructor, args_6: BooleanConstructor, args_7: DateConstructor, args_8: BigInt64ArrayConstructor, args_9: Uint8ArrayConstructor, args_10: Int8ArrayConstructor, args_11: Uint16ArrayConstructor, args_12: Int16ArrayConstructor, args_13: Uint32ArrayConstructor, args_14: Int32ArrayConstructor, args_15: Float32ArrayConstructor, args_16: Float64ArrayConstructor, args_17: SymbolConstructor, args_18: FunctionConstructor, args_19: PromiseConstructor, args_20: WeakMapConstructor, args_21: WeakSetConstructor, args_22: RegExpConstructor, args_23: ErrorConstructor, args_24: ArrayBufferConstructor, args_25: DataViewConstructor, args_26: SharedArrayBufferConstructor, args_27: BigIntConstructor): /*elided*/ any;
     prioritize(Type: any, index?: number): /*elided*/ any;
     isArray(arg: any): arg is any[];
     from<T>(arrayLike: ArrayLike<T>): T[];
