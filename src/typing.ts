@@ -12,8 +12,8 @@ export interface FieldConfig {
   beforeChecks?: (value: any) => any;
   afterChecks?: (value: any) => any;
   validate?: (value: any) => void;
-  keys?: Record<string, FieldConfig | Function>;
-  properties?: Record<string, FieldConfig | Function>;
+  keys?: Record<string, FieldConfig | Function>; // Object properties, or every key of an open Object/Map
+  properties?: Record<string, FieldConfig | Function>; // same as above
   values?: FieldConfig | Function;   // Array/Set items, or every value of an open Object/Map
   coerce?: boolean;
   [key: string]: any;
@@ -75,27 +75,34 @@ function UnionOfAllTypes<T extends readonly any[]>(...args: T) {
       super(...args)
       return this as InstanceType<T[number]>;
     }
-    static prioritize(Type: any, index: number = 0): typeof Any {
+    static with(args: any): typeof Any {
+      // This will create a new union type that includes the types in the current union, plus the types in args.
+      if (!Array.isArray(args)) args = [args];
+      for (const arg of args) {
+        if (typeof arg !== "function") throw new Error("Any.with only accepts type constructors");
+      }
+
+      const currentTypes: any = this.unionTypes;
+      const newTypes = [...currentTypes, ...args];
+      const newUnion: any = UnionOfAllTypes(...newTypes);
+      return newUnion as typeof Any;
+    }
+
+    static prioritize(Type: any, index: number = 0) {
       // This will move the type that matches the argument to the front of the unionTypes array, so that it will be prioritized when validating.
       // index is optional, and if provided, will move the type to that index instead of the front.
-      const currentTypes: any = this.unionTypes;
+      const currentTypes: any = [...this.unionTypes];
       const indexOfType = currentTypes.indexOf(Type);
       if (indexOfType === -1) throw new Error(`Type ${Type.name} is not in the union`);
       currentTypes.splice(indexOfType, 1);
       currentTypes.splice(index, 0, Type);
-      return this as typeof Any;
+      const newUnion: any = UnionOfAllTypes(...currentTypes);
+      return newUnion as typeof Any;
     }
   };
 }
 
 export const Any = UnionOfAllTypes(...allTypes);
-
-export function AnyPlus<T extends readonly any[]>(...args: T) {
-  for (const arg of args) {
-    if (typeof arg !== "function") throw new Error(`AnyPlus only accepts type constructors as arguments. Received "${arg}" of type "${typeof arg}".`);
-  }
-  return UnionOfAllTypes(...allTypes, ...args);
-}
 
 type UnwrapTypeConstructor<T> =
   T extends { unionTypes: readonly (infer U)[] } ? UnwrapTypeConstructor<U> :
