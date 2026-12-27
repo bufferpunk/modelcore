@@ -167,7 +167,7 @@ test("safe parseConfig swallows errors during construction", () => {
   // Should not throw when safe:true even though required field is missing/invalid
   assert.doesNotThrow(() => new S({}, { safe: true }));
   const s = new S({}, { safe: true });
-  assert.deepEqual(s.toObject(), {});
+  assert.equal("name" in s, false);
 });
 
 test("class-level immutability blocks direct assignment", () => {
@@ -290,7 +290,7 @@ test("nested validate() throws and blocks construction when required nested key 
     static schema = {
       channel: {
         type: Object,
-        keys: { name: { type: String }, email: { type: String, optional: true } },
+        keys: { name: String, email: { type: String, optional: true } },
         validate: (v) => { if (v.name === 'email' && !v.email) throw new Error('missing email'); }
       }
     };
@@ -361,7 +361,7 @@ test("custom class extending Array works like a normal array", () => {
   assert.throws(() => c.arr.fill('x'), /Array.fill\(\) is not allowed/);
 });
 
-test("safe parse returns object with errors instead of throwing", () => {
+test("safe parse returns separate error traces instead of throwing", () => {
   class U extends Base {
     static schema = {
       name: { type: String },
@@ -370,8 +370,11 @@ test("safe parse returns object with errors instead of throwing", () => {
   }
 
   const result = new U({ name: 'Alice', age: -5 }, { safe: true });
-  assert.equal(result.name instanceof Error, true);
-  assert.deepEqual(result.name.path, ['age']); // failed at age
+  assert.equal(result.HAS_ERRORS, true);
+  assert.equal(result.ERRORS instanceof Map, true);
+  assert.equal(result.ERRORS.size, 1);
+  assert.deepEqual(result.ERRORS.get('age').path, ['age']); // failed at age
+  assert.equal(result.ERRORS.get('age').code, 'VALUE_TOO_SMALL');
 });
 
 test("concat rejects non-array inputs and validates array inputs", () => {

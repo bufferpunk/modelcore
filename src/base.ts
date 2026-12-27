@@ -5,6 +5,7 @@ import {
   type SchemaToType,
   type BaseConstructor,
   ModelCoreUnion,
+  ModelCoreError,
   TypeValidationError,
   RequiredError,
   ImmutablePropertyError,
@@ -88,25 +89,6 @@ export default class Base {
     return new this(obj, parseConfig) as any;
   }
 
-  update(obj: Record<string, any>, parseConfig?: parserConfig, isNew: boolean = false): void {
-    const ctor = this.constructor as typeof Base & BaseConstructor;
-    try {
-      if (!obj || typeof obj !== "object") throw TypeError("Input must be an object");
-      this.setProperties(ctor.schema, obj as Record<string, any>, isNew);
-    } catch (e) {
-      for (const key in this) {
-        delete this[key];
-        Object.defineProperty(this, key, {
-          value: e,
-          writable: false,
-          enumerable: true,
-          configurable: true,
-        });
-      }
-      if (!parseConfig?.safe) throw e;
-    }
-  }
-
   toObject(): Record<string, any> {
     const obj: Record<string, any> = {};
     for (const key in this) obj[key] = this[key];
@@ -114,6 +96,58 @@ export default class Base {
   }
 
   json(): string { return JSON.stringify(this.toObject()); }
+
+  update(obj: Record<string, any>, parseConfig?: parserConfig, isNew: boolean = false): void {
+    const ctor = this.constructor as typeof Base & BaseConstructor;
+    try {
+      if (!obj || typeof obj !== "object") throw TypeError("Input must be an object");
+      if (isNew) {
+        this.ERRORS = new Map<string, Error>();
+        this.HAS_ERRORS = false;
+      } else {
+        this.__safeSet__("HAS_ERRORS", false);
+        this.__safeSet__("ERRORS", new Map<string, Error>());
+      }
+      this.setProperties(ctor.schema, obj as Record<string, any>, isNew);
+      if (this.HAS_ERRORS) {
+        const TRACE_TREE = this.toObject();
+        delete TRACE_TREE.ERRORS; delete TRACE_TREE.HAS_ERRORS;
+        let firstError: ModelCoreError | null = null;
+
+        for (const path of this.ERRORS.keys()) {
+          const problem: ModelCoreError = this.ERRORS.get(path);
+          if (!firstError) firstError = problem;
+          if (!path) continue;
+          const parent = problem.path.slice(0, -1).reduce((o, key) => o?.[key], TRACE_TREE);
+          if (parent) parent[path[path.length - 1]] = problem;
+          else TRACE_TREE[path] = problem;
+        }
+
+        if (isNew) this.TRACE_TREE = TRACE_TREE;
+        else this.__safeSet__("TRACE_TREE", TRACE_TREE);
+
+        throw firstError;
+      } else {
+        if ("HAS_ERRORS" in this) delete this.HAS_ERRORS;
+        if ("ERRORS" in this) delete this.ERRORS;
+      }
+    } catch (e) {
+      if (!parseConfig?.safe) throw e;
+    }
+  }
+
+  setError(errObj: any, isNew: boolean = false): void {
+    if (!isNew) {
+      this.__safeSet__("HAS_ERRORS", true);
+      if (!("ERRORS" in this)) this.__safeSet__("ERRORS", new Map<string, Error>());
+    }
+    else {
+      this.HAS_ERRORS = true;
+      this.ERRORS = new Map<string, Error>();
+    }
+    const errors = this.ERRORS;
+    errors.set(errObj?.path ? errObj?.path.join('.') : undefined, errObj);
+  }
 
   private setProperties(schema: SchemaDefinition, data: Record<string, any>, isNew: boolean = false): void {
     const ctor = this.constructor as typeof Base & BaseConstructor;
@@ -127,9 +161,13 @@ export default class Base {
       if (!isNew && !(key in data)) continue;
       const conf = schema[key]!;
       const value = data[key];
-      const result = this.runValidate(conf, value, key, isNew);
-      if (isNew) this[key] = result;
-      else this.__safeSet__(key, result);
+      try {
+        const result = this.runValidate(conf, value, key, isNew);
+        if (isNew) this[key] = result;
+        else this.__safeSet__(key, result);
+      } catch (e: any) {
+        this.setError(e, isNew);
+      }
     }
   }
 

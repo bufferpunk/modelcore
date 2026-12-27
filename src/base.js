@@ -52,27 +52,6 @@ export default class Base {
     static create(obj, parseConfig) {
         return new this(obj, parseConfig);
     }
-    update(obj, parseConfig, isNew = false) {
-        const ctor = this.constructor;
-        try {
-            if (!obj || typeof obj !== "object")
-                throw TypeError("Input must be an object");
-            this.setProperties(ctor.schema, obj, isNew);
-        }
-        catch (e) {
-            for (const key in this) {
-                delete this[key];
-                Object.defineProperty(this, key, {
-                    value: e,
-                    writable: false,
-                    enumerable: true,
-                    configurable: true,
-                });
-            }
-            if (!parseConfig?.safe)
-                throw e;
-        }
-    }
     toObject() {
         const obj = {};
         for (const key in this)
@@ -80,6 +59,68 @@ export default class Base {
         return obj;
     }
     json() { return JSON.stringify(this.toObject()); }
+    update(obj, parseConfig, isNew = false) {
+        const ctor = this.constructor;
+        try {
+            if (!obj || typeof obj !== "object")
+                throw TypeError("Input must be an object");
+            if (isNew) {
+                this.ERRORS = new Map();
+                this.HAS_ERRORS = false;
+            }
+            else {
+                this.__safeSet__("HAS_ERRORS", false);
+                this.__safeSet__("ERRORS", new Map());
+            }
+            this.setProperties(ctor.schema, obj, isNew);
+            if (this.HAS_ERRORS) {
+                const TRACE_TREE = this.toObject();
+                delete TRACE_TREE.ERRORS;
+                delete TRACE_TREE.HAS_ERRORS;
+                let firstError = null;
+                for (const path of this.ERRORS.keys()) {
+                    const problem = this.ERRORS.get(path);
+                    if (!firstError)
+                        firstError = problem;
+                    if (!path)
+                        continue;
+                    const parent = problem.path.slice(0, -1).reduce((o, key) => o?.[key], TRACE_TREE);
+                    if (parent)
+                        parent[path[path.length - 1]] = problem;
+                    else
+                        TRACE_TREE[path] = problem;
+                }
+                if (isNew)
+                    this.TRACE_TREE = TRACE_TREE;
+                else
+                    this.__safeSet__("TRACE_TREE", TRACE_TREE);
+                throw firstError;
+            }
+            else {
+                if ("HAS_ERRORS" in this)
+                    delete this.HAS_ERRORS;
+                if ("ERRORS" in this)
+                    delete this.ERRORS;
+            }
+        }
+        catch (e) {
+            if (!parseConfig?.safe)
+                throw e;
+        }
+    }
+    setError(errObj, isNew = false) {
+        if (!isNew) {
+            this.__safeSet__("HAS_ERRORS", true);
+            if (!("ERRORS" in this))
+                this.__safeSet__("ERRORS", new Map());
+        }
+        else {
+            this.HAS_ERRORS = true;
+            this.ERRORS = new Map();
+        }
+        const errors = this.ERRORS;
+        errors.set(errObj?.path ? errObj?.path.join('.') : undefined, errObj);
+    }
     setProperties(schema, data, isNew = false) {
         const ctor = this.constructor;
         if (ctor.immutable && !isNew)
@@ -89,11 +130,16 @@ export default class Base {
                 continue;
             const conf = schema[key];
             const value = data[key];
-            const result = this.runValidate(conf, value, key, isNew);
-            if (isNew)
-                this[key] = result;
-            else
-                this.__safeSet__(key, result);
+            try {
+                const result = this.runValidate(conf, value, key, isNew);
+                if (isNew)
+                    this[key] = result;
+                else
+                    this.__safeSet__(key, result);
+            }
+            catch (e) {
+                this.setError(e, isNew);
+            }
         }
     }
     runValidate(confPassed, valuePassed, path, isNew) {
