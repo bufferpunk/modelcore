@@ -10,7 +10,7 @@ export default class Base {
     static removeValidationHandler(handlerName: string): void;
     static createFrom<T extends typeof Base>(this: T, obj: SchemaToType<T['schema']>, parseConfig?: parserConfig): SchemaToType<T['schema']>;
     static create<T extends typeof Base>(this: T, obj: SchemaToType<T['schema']>, parseConfig?: parserConfig): SchemaToType<T['schema']>;
-    toObject(): Record<string, any>;
+    toPlain(obj?: any): any;
     json(): string;
     update(obj: Record<string, any>, parseConfig?: parserConfig, isNew?: boolean): void;
     setError(errObj: any, isNew?: boolean): void;

@@ -52,13 +52,48 @@ export default class Base {
     static create(obj, parseConfig) {
         return new this(obj, parseConfig);
     }
-    toObject() {
-        const obj = {};
-        for (const key in this)
-            obj[key] = this[key];
-        return obj;
+    toPlain(obj = this) {
+        const seen = new WeakMap();
+        const convert = (value) => {
+            if (value === null || typeof value !== "object")
+                return value;
+            if (seen.has(value))
+                return seen.get(value);
+            if (value instanceof Error)
+                return value;
+            if (value instanceof Date)
+                return new Date(value.getTime());
+            if (Array.isArray(value)) {
+                const arr = [];
+                seen.set(value, arr);
+                for (let i = 0; i < value.length; i++)
+                    arr[i] = convert(value[i]);
+                return arr;
+            }
+            if (value instanceof Set) {
+                const arr = [];
+                seen.set(value, arr);
+                value.forEach((item) => arr.push(convert(item)));
+                return arr;
+            }
+            if (value instanceof Map) {
+                const rec = {};
+                seen.set(value, rec);
+                value.forEach((item, key) => setOwnEntry(rec, String(key), convert(item)));
+                return rec;
+            }
+            const plain = {};
+            seen.set(value, plain);
+            for (const key of Object.keys(value)) {
+                if (value instanceof Base && (key === "ERRORS" || key === "HAS_ERRORS" || key === "TRACE_TREE"))
+                    continue;
+                setOwnEntry(plain, key, convert(value[key]));
+            }
+            return plain;
+        };
+        return convert(obj);
     }
-    json() { return JSON.stringify(this.toObject()); }
+    json() { return JSON.stringify(this.toPlain(this)); }
     update(obj, parseConfig, isNew = false) {
         const ctor = this.constructor;
         try {
@@ -74,7 +109,7 @@ export default class Base {
             }
             this.setProperties(ctor.schema, obj, isNew);
             if (this.HAS_ERRORS) {
-                const TRACE_TREE = this.toObject();
+                let TRACE_TREE = this.toPlain(this);
                 delete TRACE_TREE.ERRORS;
                 delete TRACE_TREE.HAS_ERRORS;
                 let firstError = null;
@@ -84,11 +119,14 @@ export default class Base {
                         firstError = problem;
                     if (!path)
                         continue;
-                    const parent = problem.path.slice(0, -1).reduce((o, key) => o?.[key], TRACE_TREE);
-                    if (parent)
-                        parent[path[path.length - 1]] = problem;
-                    else
-                        TRACE_TREE[path] = problem;
+                    const pathParts = [...problem.path];
+                    const parent = pathParts.slice(0, -1).reduce((o, key) => o?.[key], TRACE_TREE);
+                    if (parent && pathParts.length >= 1) {
+                        parent[pathParts.pop()] = problem;
+                    }
+                    else {
+                        TRACE_TREE = problem;
+                    }
                 }
                 if (isNew)
                     this.TRACE_TREE = TRACE_TREE;
@@ -119,7 +157,7 @@ export default class Base {
             this.ERRORS = new Map();
         }
         const errors = this.ERRORS;
-        errors.set(errObj?.path ? errObj?.path.join('.') : undefined, errObj);
+        errors.set(errObj?.path ? errObj?.path.join('.') : "", errObj);
     }
     setProperties(schema, data, isNew = false) {
         const ctor = this.constructor;

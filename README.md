@@ -373,6 +373,7 @@ import {
   ModelCoreError,             // Base error class
   ModelCoreUnion,             // Union base class
   Union,                      // Union type helper
+  Any,                        // Built-in union of all supported types
   SchemaDefinitionError,      // Schema validation error
   // … other error classes
 } from '@bufferpunk/modelcore';
@@ -418,7 +419,7 @@ const c = new User({ identifier: true });   // throws — not String or Number
 
 ### `Any` type
 
-`Any` is a built-in union of the supported built-in types (`String`, `Number`, `Boolean`, `Date`, `Object`, `Array`, `Set`, `Map`, typed arrays, etc.). Use it when a field can hold any supported value while still running hooks/constraints.
+`Any` is a built-in union of the supported built-in types (`Array`, `Set`, `Map`, `Object`, `String`, `Number`, `Boolean`, `Date`, typed arrays, etc.). Use it when a field can hold any supported value while still running hooks/constraints. TypeScript infers the full union of supported value types for `Any` fields.
 
 ```typescript
 import { Base, Any, type SchemaDefinition } from '@bufferpunk/modelcore';
@@ -433,20 +434,24 @@ class Event extends Base {
 
 If an `Any` field receives a container value (`Array`/`Set`/`Object`/`Map`), provide `values`/`keys`/`properties` as you would for that container type.
 
-Use `Any.with(...)` to extend `Any` with custom constructors, and `prioritize(Type, index?)` to reorder validation priority (useful when coercion/order matters):
+Use `Any.with(...)` to extend `Any` with custom constructors, and `prioritize(Type, index?)` to reorder validation/coercion priority (useful when order matters). Both return a **new** union class — they never mutate `Any` — so multiple derived unions stay independent:
 
 ```typescript
 import { Base, Any } from '@bufferpunk/modelcore';
 
 class Email extends String {}
+class Phone extends String {}
 
 class User extends Base {
   static schema = {
     anyField: { type: Any.prioritize(Date), optional: true },
-    contact: { type: Any.with(Email).prioritize(Email), optional: true }
+    contact: { type: Any.with(Email).prioritize(Email), optional: true },
+    multi: { type: Any.with(Email, Phone), optional: true }
   };
 }
 ```
+
+`Any.with(...)` throws if any argument is not a constructor; `prioritize(Type, ...)` throws if `Type` is not in the union.
 
 ---
 
@@ -472,13 +477,17 @@ Pass a second argument to the constructor or `update()` to control behavior:
 class User extends Base {
   static schema = {
     name: String,
+    age: { type: Number, min: 0 },
     createdAt: { type: Date, coerce: true, required: false },
   } as const satisfies SchemaDefinition;
 }
 
-// Silently swallow construction errors, marking fields with the error
-const user = new User({ name: { not: 'valid' } }, { safe: true });
-// user.name === Error (the caught error object)
+// Collect validation errors instead of throwing
+const user = new User({ name: 'Alice', age: -5 }, { safe: true });
+// user.HAS_ERRORS === true
+// user.ERRORS instanceof Map — keyed by dotted field path
+// user.ERRORS.get('age') -> RangeError (code 'VALUE_TOO_SMALL')
+// user.TRACE_TREE -> snapshot with error objects placed at their paths
 ```
 
 ---
@@ -539,6 +548,26 @@ ModelCore throws typed error classes for every failure mode:
 
 All errors extend `ModelCoreError`, which carries `source`, `path`, `expected`, `received`, and `code` properties for programmatic handling.
 
+### Collecting errors (v3)
+
+`setProperties` catches each field's validation error and registers it via `setError(errObj, isNew?)`, so validation continues through the remaining fields. Once all fields are checked:
+
+- `HAS_ERRORS` — `true` when an error was collected (removed after a clean `update()`).
+- `ERRORS` — `Map<string, ModelCoreError>` keyed by dotted error path (e.g. `'channel.email'`), or `undefined` for errors without a path.
+- `TRACE_TREE` — a snapshot of the instance with the collected error objects placed at their corresponding paths.
+
+By default, `update()` throws the first collected error after building `TRACE_TREE`. With `{ safe: true }`, the throw is suppressed so the caller can inspect `HAS_ERRORS`, `ERRORS`, and `TRACE_TREE` on the instance:
+
+```typescript
+const user = new User({ name: 'Alice', age: -5 }, { safe: true });
+
+if (user.HAS_ERRORS) {
+  for (const [path, err] of user.ERRORS) {
+    console.log(path, err.code, err.message);
+  }
+}
+```
+
 ---
 
 ## Performance
@@ -583,7 +612,7 @@ class Base {
   static removeValidationHandler(handlerName: string): void;
 
   update(obj: Record<string, any>, parseConfig?: parserConfig): void;
-  toObject(): Record<string, any>;
+  toPlain(obj?: any): any;
   json(): string;
 }
 ```
@@ -597,6 +626,6 @@ class Base {
 | `Base.addValidationHandler(name, fn)` | Register a named middleware function `(conf, value, path) => void`. Duplicate names are silently ignored. |
 | `Base.removeValidationHandler(name)` | Remove a previously registered handler by name. |
 | `instance.update(data, opts?)` | Batch/Bulk-update validated fields. |
-| `instance.toObject()` | Returns a plain object with all current values. |
+| `instance.toPlain(obj?)` | Converts `obj` (default `this`) into a plain, JSON-friendly structure, recursively unwrapping nested `Base` instances, arrays, sets, maps, and objects. Excludes internal error-tracking fields. |
 | `instance.json()` | To make things easier for you |
 

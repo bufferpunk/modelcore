@@ -47,7 +47,7 @@ test("validates fields, applies defaults, and runs hooks", () => {
   assert.equal(user.confirmed, false);
   assert.deepEqual(user.profile, { role: "editor" });
   assert.deepEqual(user.tags, []);
-  assert.deepEqual(user.toObject(), {
+  assert.deepEqual(user.toPlain(), {
     name: "John Doe",
     status: "active",
     confirmed: false,
@@ -332,7 +332,7 @@ test("array with object values enforce validation on nested objects", () => {
   assert.throws(() => c.arr.push({ name: 'Charlie', age: -5 }));
 });
 
-test("toObject returns plain object with all transformations applied", () => {
+test("toPlain returns plain object with all transformations applied", () => {
   class U extends Base {
     static schema = {
       name: { type: String, beforeChecks: (v) => v.trim(), afterChecks: (v) => v.toUpperCase() },
@@ -341,7 +341,7 @@ test("toObject returns plain object with all transformations applied", () => {
   }
 
   const u = new U({ name: '  alice  ', tags: ['  tag1  ', 'tag2'] });
-  const obj = u.toObject();
+  const obj = u.toPlain();
   assert.deepEqual(obj, { name: 'ALICE', tags: ['tag1', 'tag2'] });
 });
 
@@ -463,10 +463,10 @@ test("union functions as intended", () => {
     }
   };
 
-  assert.deepEqual(new U({ name: "Alice", age: 1 }).toObject(), { name: "Alice", tags: [], age: 1, height: undefined })
+  assert.deepEqual(new U({ name: "Alice", age: 1 }).toPlain(), { name: "Alice", tags: [], age: 1, height: undefined })
   assert.throws(() => new U({ name: "Alice", age: [] }), /Invalid type/)
   assert.doesNotThrow(() => new U({ name: "Alice", age: 1, height: "5.5" }))
-  assert.deepEqual(new U({ name: "Alice", age: 1, height: "5.5" }).toObject(), { name: "Alice", tags: [], age: 1, height: 5.5 })
+  assert.deepEqual(new U({ name: "Alice", age: 1, height: "5.5" }).toPlain(), { name: "Alice", tags: [], age: 1, height: 5.5 })
 })
 
 // ==================== VALIDATION HANDLERS ====================
@@ -1065,4 +1065,76 @@ test("Any applies hooks and respects constraints", () => {
     return true;
   });
   assert.throws(() => new M({ tagged: 2 }), /Invalid value/);
+});
+
+test("toPlain unwraps nested Base instances, containers, and dates", () => {
+  class Inner extends Base {
+    static schema = { name: String };
+  }
+  class Outer extends Base {
+    static schema = {
+      inner: { type: Inner, optional: true },
+      list: { type: Array, default: [], values: { type: Inner } },
+      set: { type: Set, optional: true, values: Number },
+      map: { type: Map, optional: true, values: Inner },
+      when: { type: Date, optional: true },
+    };
+  }
+
+  const inner = new Inner({ name: "a" });
+  const outer = new Outer({
+    inner,
+    list: [inner],
+    set: new Set([1, 2]),
+    map: new Map([["k", inner]]),
+    when: new Date(0),
+  });
+
+  const plain = outer.toPlain();
+  assert.equal(plain instanceof Outer, false);
+  assert.equal(plain.inner instanceof Inner, false);
+  assert.deepEqual(plain, {
+    inner: { name: "a" },
+    list: [{ name: "a" }],
+    set: [1, 2],
+    map: { k: { name: "a" } },
+    when: new Date(0),
+  });
+  assert.deepEqual(JSON.parse(outer.json()), {
+    inner: { name: "a" },
+    list: [{ name: "a" }],
+    set: [1, 2],
+    map: { k: { name: "a" } },
+    when: new Date(0).toISOString(),
+  });
+  assert.equal(outer.inner.name, "a", "instance unchanged");
+});
+
+test("toPlain handles cycles, errors, and excludes error-tracking fields", () => {
+  class Simple extends Base {
+    static schema = { name: String, age: { type: Number, min: 0 } };
+  }
+
+  const holder = new Simple({ name: "Alice", age: 1 });
+  const cyclic = { name: "root" };
+  cyclic.self = cyclic;
+  const plainCycle = holder.toPlain(cyclic);
+  assert.equal(plainCycle.self, plainCycle);
+
+  const err = new ValueError("bad", {}, "name");
+  assert.equal(holder.toPlain(err), err);
+
+  const protoPayload = JSON.parse('{"__proto__": 1, "ok": 2}');
+  const plainProto = holder.toPlain(protoPayload);
+  assert.equal({}.ok, undefined);
+  assert.deepEqual(Object.keys(plainProto).sort(), ["__proto__", "ok"]);
+  assert.equal(Object.getOwnPropertyDescriptor(plainProto, "__proto__").value, 1);
+
+  const bad = new Simple({ name: "Alice", age: -5 }, { safe: true });
+  assert.equal(bad.HAS_ERRORS, true);
+  const plainBad = bad.toPlain();
+  assert.equal("HAS_ERRORS" in plainBad, false);
+  assert.equal("ERRORS" in plainBad, false);
+  assert.equal("TRACE_TREE" in plainBad, false);
+  assert.equal(bad.TRACE_TREE.age.code, "VALUE_TOO_SMALL");
 });

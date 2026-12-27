@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [3.0.0] - 2026-12-27
+
+### ⚠️ Breaking Changes
+
+- **Error collection replaces per-field error marking**: with `{ safe: true }`, failed fields no longer embed the caught error object as the property value. Instead, validation collects all field errors in `ERRORS` (a `Map<path, ModelCoreError>` keyed by dotted path), sets `HAS_ERRORS`, and builds `TRACE_TREE` with errors placed at their nested paths. `toPlain()` returns a plain snapshot without internal error-tracking properties, so `TRACE_TREE` can place errors on a clean structure.
+- **`update()` and construction validate every field before throwing**: `setProperties` catches each field's validation error via the new `setError` method instead of aborting on the first failure. When errors exist, `update()` builds `TRACE_TREE` and throws the first collected error (unless `{ safe: true }` suppresses it).
+
+### Added
+
+- **`setError(errObj, isNew?)`**: registers a validation error on `HAS_ERRORS` and `ERRORS` (keyed by `errObj.path.join('.')`, or `undefined` when there is no path). Available for custom handlers to record granular errors.
+- **`HAS_ERRORS` / `ERRORS` / `TRACE_TREE` instance properties**: populated on validation failure; `HAS_ERRORS` and `ERRORS` are removed from a clean instance after a successful `update()`.
+
+### Migration notes
+
+| Before (2.4.x) | After (3.0.0) |
+|---|---|
+| `const u = new User(data, { safe: true }); u.name instanceof Error` | `u.HAS_ERRORS === true`, `u.ERRORS.get('name')` is the error |
+| First failing field aborts the rest of `setProperties` | All schema fields are validated; errors are collected, first error is thrown |
+
 ## [2.4.0] - 2026-12-26
 
 ### Added
