@@ -1,4 +1,5 @@
-import { ModelCoreUnion, TypeValidationError, RequiredError, ImmutablePropertyError, ImmutableObjectError, RangeError, EnumValueError, SchemaDefinitionError, isNone, buildError, normalizeConf, createProxyHandler, createArrayHandler, createSetHandler, createObjectHandler, createMapHandler } from "../index.js";
+import { ModelCoreUnion, ModelCoreError, TypeValidationError, RequiredError, ImmutablePropertyError, ImmutableObjectError, RangeError, EnumValueError, SchemaDefinitionError, isNone, buildError, normalizeConf, createProxyHandler, createArrayHandler, createSetHandler, createObjectHandler, createMapHandler, ValidationError } from "../index.js";
+import { parsePath } from "./errors.js";
 import { setOwnEntry } from "./utils.js";
 const handlerCache = new WeakMap();
 /**
@@ -121,11 +122,11 @@ export default class Base {
                         continue;
                     const pathParts = [...problem.path];
                     const parent = pathParts.slice(0, -1).reduce((o, key) => o?.[key], TRACE_TREE);
-                    if (parent && pathParts.length >= 1) {
+                    if (parent && pathParts.length > 1) {
                         parent[pathParts.pop()] = problem;
                     }
-                    else {
-                        TRACE_TREE = problem;
+                    else if (pathParts.length === 1) {
+                        TRACE_TREE[pathParts[0]] = problem;
                     }
                 }
                 if (isNew)
@@ -154,10 +155,10 @@ export default class Base {
         }
         else {
             this.HAS_ERRORS = true;
-            this.ERRORS = new Map();
+            if (!("ERRORS" in this))
+                this.ERRORS = new Map();
         }
-        const errors = this.ERRORS;
-        errors.set(errObj?.path ? errObj?.path.join('.') : "", errObj);
+        this.ERRORS.set(errObj?.path ? errObj?.path.join('.') : "", errObj);
     }
     setProperties(schema, data, isNew = false) {
         const ctor = this.constructor;
@@ -277,13 +278,24 @@ export default class Base {
         else
             toReturn = value;
         if (conf.immutable && !isNew) {
-            const startObj = this;
-            const p = path.match(/[^.[\]]+/g)?.reduce((o, key) => o?.[key], startObj);
+            const p = path.match(/[^.[\]]+/g)?.reduce((o, key) => o?.[key], this);
             if (!isNone(p) && p !== toReturn)
                 throw buildError(ImmutablePropertyError, `Cannot update immutable property '${path}'`, this.constructor.name, path, null, value, "IMMUTABLE_PROPERTY_UPDATE");
         }
-        if (conf.validate && typeof conf.validate === "function")
-            conf.validate(toReturn);
+        try {
+            if (conf.validate && typeof conf.validate === "function")
+                conf.validate(toReturn);
+        }
+        catch (e) {
+            if (!(e.constructor.prototype instanceof ModelCoreError))
+                throw buildError(ValidationError, e.message || `Validation failed at '${path}'`, this.constructor.name, path, conf.type, toReturn, "VALIDATION_FAILED");
+            else if (!e.path || e.path.join('.') !== path) {
+                e.path = parsePath(path);
+                throw e;
+            }
+            else
+                throw e;
+        }
         return toReturn;
     }
     validateType(cnf, value, path) {
@@ -291,9 +303,21 @@ export default class Base {
         const ctor = this.constructor;
         const unionTypes = conf.type === ModelCoreUnion ? new conf.type() : conf.type.prototype instanceof ModelCoreUnion ? new conf.type() : null;
         if (conf.beforeChecks && typeof conf.beforeChecks === "function") {
-            const newVal = conf.beforeChecks(value);
-            if (!isNone(newVal) || conf.optional)
-                value = newVal;
+            try {
+                const newVal = conf.beforeChecks(value);
+                if (!isNone(newVal) || conf.optional)
+                    value = newVal;
+            }
+            catch (e) {
+                if (!(e.constructor.prototype instanceof ModelCoreError))
+                    throw buildError(ValidationError, e.message || `Validation failed at '${path}'`, this.constructor.name, path, conf.type, value, "VALIDATION_FAILED");
+                else if (!e.path || e.path.join('.') !== path) {
+                    e.path = parsePath(path);
+                    throw e;
+                }
+                else
+                    throw e;
+            }
         }
         if (isNone(value)) {
             if (!isNone(conf.default))
@@ -338,12 +362,36 @@ export default class Base {
             throw buildError(EnumValueError, `Invalid value for '${path}', expected one of: ${conf.enum.join(", ")}`, this.validateType, path, conf.enum, value, "INVALID_ENUM_VALUE");
         if (ctor.validationHandlers)
             for (const [, handler] of ctor.validationHandlers)
-                if (typeof handler === "function")
-                    handler(conf, value, path);
+                try {
+                    if (typeof handler === "function")
+                        handler(conf, value, path);
+                }
+                catch (e) {
+                    if (!(e.constructor.prototype instanceof ModelCoreError))
+                        throw buildError(ValidationError, e.message || `Validation failed at '${path}'`, this.constructor.name, path, conf.type, value, "VALIDATION_FAILED");
+                    else if (!e.path || e.path.join('.') !== path) {
+                        e.path = parsePath(path);
+                        throw e;
+                    }
+                    else
+                        throw e;
+                }
         if (conf.afterChecks && typeof conf.afterChecks === "function") {
-            const newVal = conf.afterChecks(value);
-            if (!isNone(newVal) || conf.optional)
-                value = newVal;
+            try {
+                const newVal = conf.afterChecks(value);
+                if (!isNone(newVal) || conf.optional)
+                    value = newVal;
+            }
+            catch (e) {
+                if (!(e.constructor.prototype instanceof ModelCoreError))
+                    throw buildError(ValidationError, e.message || `Validation failed at '${path}'`, this.constructor.name, path, conf.type, value, "VALIDATION_FAILED");
+                else if (!e.path || e.path.join('.') !== path) {
+                    e.path = parsePath(path);
+                    throw e;
+                }
+                else
+                    throw e;
+            }
         }
         return { conf, value };
     }
