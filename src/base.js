@@ -100,14 +100,6 @@ export default class Base {
         try {
             if (!obj || typeof obj !== "object")
                 throw TypeError("Input must be an object");
-            if (isNew) {
-                this.ERRORS = new Map();
-                this.HAS_ERRORS = false;
-            }
-            else {
-                this.__safeSet__("HAS_ERRORS", false);
-                this.__safeSet__("ERRORS", new Map());
-            }
             this.setProperties(ctor.schema, obj, isNew);
             if (this.HAS_ERRORS) {
                 let TRACE_TREE = this.toPlain(this);

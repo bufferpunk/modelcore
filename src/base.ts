@@ -133,13 +133,6 @@ export default class Base {
     const ctor = this.constructor as typeof Base & BaseConstructor;
     try {
       if (!obj || typeof obj !== "object") throw TypeError("Input must be an object");
-      if (isNew) {
-        this.ERRORS = new Map<string, Error>();
-        this.HAS_ERRORS = false;
-      } else {
-        this.__safeSet__("HAS_ERRORS", false);
-        this.__safeSet__("ERRORS", new Map<string, Error>());
-      }
       this.setProperties(ctor.schema, obj as Record<string, any>, isNew);
       if (this.HAS_ERRORS) {
         let TRACE_TREE = this.toPlain(this);
