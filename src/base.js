@@ -102,9 +102,7 @@ export default class Base {
                 throw TypeError("Input must be an object");
             this.setProperties(ctor.schema, obj, isNew);
             if (this.HAS_ERRORS) {
-                let TRACE_TREE = this.toPlain(this);
-                delete TRACE_TREE.ERRORS;
-                delete TRACE_TREE.HAS_ERRORS;
+                const TRACE_TREE = this.toPlain(this);
                 let firstError = null;
                 for (const path of this.ERRORS.keys()) {
                     const problem = this.ERRORS.get(path);
@@ -113,11 +111,13 @@ export default class Base {
                     if (!path)
                         continue;
                     const pathParts = [...problem.path];
-                    const parent = pathParts.slice(0, -1).reduce((o, key) => o?.[key], TRACE_TREE);
-                    if (parent && pathParts.length > 1) {
+                    if (pathParts.length === 0)
+                        continue;
+                    const parent = pathParts.length > 1 ? pathParts.slice(0, -1).reduce((o, key) => o?.[key], TRACE_TREE) : null;
+                    if (parent) {
                         parent[pathParts.pop()] = problem;
                     }
-                    else if (pathParts.length === 1) {
+                    else {
                         TRACE_TREE[pathParts[0]] = problem;
                     }
                 }
@@ -151,6 +151,19 @@ export default class Base {
                 this.ERRORS = new Map();
         }
         this.ERRORS.set(errObj?.path ? errObj?.path.join('.') : "", errObj);
+    }
+    removeError(path) {
+        if ("ERRORS" in this && this.ERRORS instanceof Map) {
+            if (!this.ERRORS.has(path))
+                return;
+            this.ERRORS.delete(path);
+            if (this.ERRORS.size === 0) {
+                delete this.ERRORS;
+                delete this.HAS_ERRORS;
+                if ("TRACE_TREE" in this)
+                    delete this.TRACE_TREE;
+            }
+        }
     }
     setProperties(schema, data, isNew = false) {
         const ctor = this.constructor;
@@ -288,6 +301,7 @@ export default class Base {
             else
                 throw e;
         }
+        this.removeError(path);
         return toReturn;
     }
     validateType(cnf, value, path) {
@@ -385,6 +399,7 @@ export default class Base {
                     throw e;
             }
         }
+        this.removeError(path);
         return { conf, value };
     }
 }

@@ -14,6 +14,7 @@ export default class Base {
     json(): string;
     update(obj: Record<string, any>, parseConfig?: parserConfig, isNew?: boolean): void;
     setError(errObj: any, isNew?: boolean): void;
+    removeError(path: string): void;
     private setProperties;
     runValidate(confPassed: FieldConfig | Function, valuePassed: any, path: string, isNew: boolean): any;
     private validateType;
