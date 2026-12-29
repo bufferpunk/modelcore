@@ -133,8 +133,9 @@ export default class Base {
     const ctor = this.constructor as typeof Base & BaseConstructor;
     try {
       if (!obj || typeof obj !== "object") throw TypeError("Input must be an object");
-      this.setProperties(ctor.schema, obj as Record<string, any>, isNew);
-      if (this.HAS_ERRORS) {
+      const hadErrors = ("HAS_ERRORS" in this && this.HAS_ERRORS);
+      this.setProperties(ctor.schema, obj as Record<string, any>, isNew, hadErrors);
+      if ("HAS_ERRORS" in this && this.HAS_ERRORS) {
         const TRACE_TREE = this.toPlain(this);
         let firstError: ModelCoreError | null = null;
 
@@ -155,9 +156,6 @@ export default class Base {
         else this.__safeSet__("TRACE_TREE", TRACE_TREE);
 
         throw firstError;
-      } else {
-        if ("HAS_ERRORS" in this) delete this.HAS_ERRORS;
-        if ("ERRORS" in this) delete this.ERRORS;
       }
     } catch (e) {
       if (!parseConfig?.safe) throw e;
@@ -189,7 +187,7 @@ export default class Base {
     }
   }
 
-  private setProperties(schema: SchemaDefinition, data: Record<string, any>, isNew: boolean = false): void {
+  private setProperties(schema: SchemaDefinition, data: Record<string, any>, isNew: boolean = false, hadErrors: boolean = false): void {
     const ctor = this.constructor as typeof Base & BaseConstructor;
     if (ctor.immutable && !isNew)
       throw buildError(
@@ -202,7 +200,7 @@ export default class Base {
       const conf = schema[key]!;
       const value = data[key];
       try {
-        const result = this.runValidate(conf, value, key, isNew);
+        const result = this.runValidate(conf, value, key, isNew, hadErrors);
         if (isNew) this[key] = result;
         else this.__safeSet__(key, result);
       } catch (e: any) {
@@ -211,8 +209,8 @@ export default class Base {
     }
   }
 
-  runValidate(confPassed: FieldConfig | Function, valuePassed: any, path: string, isNew: boolean): any {
-    const { conf, value } = this.validateType(confPassed, valuePassed, path);
+  runValidate(confPassed: FieldConfig | Function, valuePassed: any, path: string, isNew: boolean, hadErrors: boolean): any {
+    const { conf, value } = this.validateType(confPassed, valuePassed, path, hadErrors);
     let toReturn: typeof conf.type;
     const unionTypes = conf.type === ModelCoreUnion ? new conf.type() : conf.type.prototype instanceof ModelCoreUnion ? new conf.type() : null;
 
@@ -246,7 +244,7 @@ export default class Base {
       const arrValue = isArray ? value : Array.from(value);
 
       for (let i = 0; i < arrValue.length; i++) {
-        const validated = this.runValidate(conf.values!, arrValue[i], `${path}[${i}]`, isNew);
+        const validated = this.runValidate(conf.values!, arrValue[i], `${path}[${i}]`, isNew, hadErrors);
         if (isSet) toReturn.add(validated);
         else toReturn[i] = validated;
       }
@@ -273,7 +271,7 @@ export default class Base {
       const obj: Record<string, typeof conf.type> | Map<string, typeof conf.type> = isObject ? {} : new Map();
       for (const childKey in conf.keys || conf.properties || {}) {
         const childConf = (conf.keys || conf.properties || {})[childKey]!;
-        const childVal = this.runValidate(childConf, isObject ? value?.[childKey] : value.get(childKey), `${path}.${childKey}`, isNew);;
+        const childVal = this.runValidate(childConf, isObject ? value?.[childKey] : value.get(childKey), `${path}.${childKey}`, isNew, hadErrors);
         if (isObject) (obj as Record<string, any>)[childKey] = childVal;
         else obj.set(childKey, childVal);
       }
@@ -283,7 +281,7 @@ export default class Base {
         const childKeys = isObject ? Object.keys(value) : Array.from((value as Map<any, any>).keys());
         for (const childKey of childKeys) {
           const raw = isObject ? value[childKey] : value.get(childKey);
-          const childVal = this.runValidate(conf.values!, raw, `${path}.${childKey}`, isNew);
+          const childVal = this.runValidate(conf.values!, raw, `${path}.${childKey}`, isNew, hadErrors);
           if (isObject) setOwnEntry(obj as Record<string, any>, childKey, childVal);
           else obj.set(childKey, childVal);
         }
@@ -323,11 +321,11 @@ export default class Base {
       } else throw e;
     }
 
-    this.removeError(path);
+    if (hadErrors) this.removeError(path);
     return toReturn;
   }
 
-  private validateType(cnf: any, value: any, path: string): { conf: FieldConfig; value: any } {
+  private validateType(cnf: any, value: any, path: string, hadErrors: boolean): { conf: FieldConfig; value: any } {
     const conf: FieldConfig = normalizeConf(cnf, path);
     const ctor = this.constructor as typeof Base & BaseConstructor;
     const unionTypes = conf.type === ModelCoreUnion ? new conf.type() : conf.type.prototype instanceof ModelCoreUnion ? new conf.type() : null;
@@ -412,7 +410,7 @@ export default class Base {
       }
     }
 
-    this.removeError(path);
+    if (hadErrors) this.removeError(path);
     return { conf, value };
   }
 }

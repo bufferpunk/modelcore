@@ -48,7 +48,7 @@ export function createProxyHandler(ctor) {
             if (immutable)
                 throw buildError(ImmutableObjectError, `Cannot update immutable object of type ${ctor.name}`, ctor.name, "", null, value, "IMMUTABLE_CLASS_UPDATE");
             if (typeof key === 'string' && schema && key in schema) {
-                const result = target.runValidate(schema[key], value, key, false);
+                const result = target.runValidate(schema[key], value, key, false, "HAS_ERRORS" in target && target.HAS_ERRORS);
                 target[key] = result;
             }
             return true;
@@ -78,7 +78,8 @@ export function createArrayHandler(vd, confValues, path) {
             if (key === 'push') {
                 return function (...items) {
                     const t = target;
-                    const validatedItems = items.map((item, i) => vd.runValidate(confValues, item, `${path}[${t.length + i}]`, false));
+                    const hadErrors = "HAS_ERRORS" in vd && vd.HAS_ERRORS;
+                    const validatedItems = items.map((item, i) => vd.runValidate(confValues, item, `${path}[${t.length + i}]`, false, hadErrors));
                     for (let i = 0; i < validatedItems.length; i++)
                         t[t.length + i] = validatedItems[i];
                     return t.length;
@@ -92,7 +93,8 @@ export function createArrayHandler(vd, confValues, path) {
             if (key === 'unshift') {
                 return function (...items) {
                     const t = target;
-                    const validatedItems = items.map((item, i) => vd.runValidate(confValues, item, `${path}[${i}]`, false));
+                    const hadErrors = "HAS_ERRORS" in vd && vd.HAS_ERRORS;
+                    const validatedItems = items.map((item, i) => vd.runValidate(confValues, item, `${path}[${i}]`, false, hadErrors));
                     for (let i = t.length - 1; i >= 0; i--)
                         t[i + validatedItems.length] = t[i];
                     for (let i = 0; i < validatedItems.length; i++)
@@ -107,7 +109,8 @@ export function createArrayHandler(vd, confValues, path) {
                     const len = curr.length;
                     const s = start < 0 ? Math.max(len + start, 0) : Math.min(start || 0, len);
                     const dc = deleteCount === undefined ? len - s : Math.max(0, Math.min(deleteCount, len - s));
-                    const validatedItems = items.map((item, i) => vd.runValidate(confValues, item, `${path}[${s + i}]`, false));
+                    const hadErrors = "HAS_ERRORS" in vd && vd.HAS_ERRORS;
+                    const validatedItems = items.map((item, i) => vd.runValidate(confValues, item, `${path}[${s + i}]`, false, hadErrors));
                     const result = curr.slice(0, s).concat(validatedItems).concat(curr.slice(s + dc));
                     const deleted = curr.slice(s, s + dc);
                     for (let i = 0; i < t.length; i++)
@@ -123,10 +126,11 @@ export function createArrayHandler(vd, confValues, path) {
                     const t = target;
                     const curr = Array.prototype.slice.call(t);
                     let result = curr;
+                    const hadErrors = "HAS_ERRORS" in vd && vd.HAS_ERRORS;
                     for (const arr of arrays) {
                         if (!Array.isArray(arr))
                             throw buildError(ValueError, 'Can only concat arrays to validated array properties.', vd.runValidate, path, Array, arr, "INVALID_CONCAT_VALUE");
-                        const validatedItems = arr.map((item, i) => vd.runValidate(confValues, item, `${path}[${result.length + i}]`, false));
+                        const validatedItems = arr.map((item, i) => vd.runValidate(confValues, item, `${path}[${result.length + i}]`, false, hadErrors));
                         result = result.concat(validatedItems);
                     }
                     return result;
@@ -145,7 +149,8 @@ export function createArrayHandler(vd, confValues, path) {
             }
             const numKey = typeof key === 'string' ? Number(key) : NaN;
             if (!isNaN(numKey) && key !== '') {
-                const validated = vd.runValidate(confValues, value, `${path}[${numKey}]`, false);
+                const hadErrors = "HAS_ERRORS" in vd && vd.HAS_ERRORS;
+                const validated = vd.runValidate(confValues, value, `${path}[${numKey}]`, false, hadErrors);
                 target[numKey] = validated;
                 return true;
             }
@@ -159,8 +164,9 @@ export function createSetHandler(vd, confValues, path) {
     return {
         get(target, key) {
             if (key === "add") {
+                const hadErrors = "HAS_ERRORS" in vd && vd.HAS_ERRORS;
                 return (value) => {
-                    const validated = vd.runValidate(confValues, value, `${path}[${target.size}]`, false);
+                    const validated = vd.runValidate(confValues, value, `${path}[${target.size}]`, false, hadErrors);
                     target.add(validated);
                     return target;
                 };
@@ -182,11 +188,12 @@ export function createMapHandler(vd, conf, path) {
                 return target.get(key);
             if (key === 'set') {
                 return function (k, v) {
+                    const hadErrors = "HAS_ERRORS" in vd && vd.HAS_ERRORS;
                     if (recordValues) {
-                        target.set(k, vd.runValidate(recordValues, v, `${path}.${k}`, false));
+                        target.set(k, vd.runValidate(recordValues, v, `${path}.${k}`, false, hadErrors));
                     }
                     else if (k in keys) {
-                        const validated = vd.runValidate(keys[k], v, `${path}.${k}`, false);
+                        const validated = vd.runValidate(keys[k], v, `${path}.${k}`, false, hadErrors);
                         target.set(k, validated);
                     }
                     return target;
@@ -202,12 +209,13 @@ export function createMapHandler(vd, conf, path) {
                 target.set(key, value);
                 return true;
             }
+            const hadErrors = "HAS_ERRORS" in vd && vd.HAS_ERRORS;
             if (recordValues) {
-                target.set(key, vd.runValidate(recordValues, value, `${path}.${key}`, false));
+                target.set(key, vd.runValidate(recordValues, value, `${path}.${key}`, false, hadErrors));
                 return true;
             }
             if (key in keys) {
-                const validated = vd.runValidate(keys[key], value, `${path}.${key}`, false);
+                const validated = vd.runValidate(keys[key], value, `${path}.${key}`, false, hadErrors);
                 target.set(key, validated);
                 return true;
             }
@@ -232,12 +240,13 @@ export function createObjectHandler(vd, conf, path) {
                 return true;
             }
             // Checked before `key in keys`, which also matches inherited names such as "constructor".
+            const hadErrors = "HAS_ERRORS" in vd && vd.HAS_ERRORS;
             if (recordValues) {
-                setOwnEntry(target, key, vd.runValidate(recordValues, value, `${path}.${key}`, false));
+                setOwnEntry(target, key, vd.runValidate(recordValues, value, `${path}.${key}`, false, hadErrors));
                 return true;
             }
             if (key in keys) {
-                const result = vd.runValidate(keys[key], value, `${path}.${key}`, false);
+                const result = vd.runValidate(keys[key], value, `${path}.${key}`, false, hadErrors);
                 target[key] = result;
                 return true;
             }

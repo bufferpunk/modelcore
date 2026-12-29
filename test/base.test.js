@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Base, Union, Any, buildError, ValueError, SchemaDefinitionError, TypeValidationError } from "../index.ts";
+import { Base, Union, Any, buildError, ValueError, ValidationError, SchemaDefinitionError, TypeValidationError } from "../index.ts";
 
 /* Tests to verify core functionality. You can add more as needed. Send a PR to be included. */
 
@@ -1137,4 +1137,247 @@ test("toPlain handles cycles, errors, and excludes error-tracking fields", () =>
   assert.equal("ERRORS" in plainBad, false);
   assert.equal("TRACE_TREE" in plainBad, false);
   assert.equal(bad.TRACE_TREE.age.code, "VALUE_TOO_SMALL");
+});
+
+// ==================== ERROR HANDLING ====================
+
+test("plain Error from validation handler becomes ValidationError with path metadata", () => {
+  Base.addValidationHandler("throwPlain", (conf, value, path) => {
+    if (value === "bad") throw new Error("handler exploded");
+  });
+  try {
+    class U extends Base {
+      static schema = { name: String, age: Number };
+    }
+    assert.throws(() => new U({ name: "bad", age: 1 }), (err) => {
+      assert.ok(err instanceof ValidationError);
+      assert.equal(err.code, "VALIDATION_FAILED");
+      assert.equal(err.message, "handler exploded");
+      assert.deepEqual(err.path, ["name"]);
+      assert.equal(err.source, "U");
+      assert.equal(err.received, "bad");
+      return true;
+    });
+  } finally {
+    Base.removeValidationHandler("throwPlain");
+  }
+});
+
+test("ModelCoreError from handler keeps type and code, and gets path patched", () => {
+  Base.addValidationHandler("typedFail", (conf, value, path) => {
+    if (value === "bad")
+      throw buildError(ValueError, "typed fail", "myHandler", undefined, "good", value, "BAD_VALUE");
+  });
+  try {
+    class U extends Base {
+      static schema = { profile: { type: Object, keys: { role: String } } };
+    }
+    assert.throws(() => new U({ profile: { role: "bad" } }), (err) => {
+      assert.ok(err instanceof ValueError);
+      assert.equal(err.code, "BAD_VALUE");
+      assert.equal(err.source, "myHandler");
+      assert.deepEqual(err.path, ["profile", "role"]);
+      return true;
+    });
+  } finally {
+    Base.removeValidationHandler("typedFail");
+  }
+});
+
+test("ModelCoreError with matching path is rethrown unchanged", () => {
+  const sentinel = buildError(ValueError, "match", "h", "name", "ok", "bad", "MATCH");
+  Base.addValidationHandler("matchingPath", (conf, value) => {
+    if (value === "bad") throw sentinel;
+  });
+  try {
+    class U extends Base { static schema = { name: String }; }
+    assert.throws(() => new U({ name: "bad" }), (err) => err === sentinel);
+  } finally {
+    Base.removeValidationHandler("matchingPath");
+  }
+});
+
+test("validation handlers short-circuit on first error", () => {
+  const calls = [];
+  Base.addValidationHandler("firstFail", () => { calls.push("first"); throw new Error("stop"); });
+  Base.addValidationHandler("neverRuns", () => { calls.push("second"); });
+  try {
+    class U extends Base { static schema = { name: String }; }
+    assert.throws(() => new U({ name: "Alice" }), /stop/);
+    assert.deepEqual(calls, ["first"]);
+  } finally {
+    Base.removeValidationHandler("firstFail");
+    Base.removeValidationHandler("neverRuns");
+  }
+});
+
+test("plain Error from beforeChecks, validate and afterChecks becomes ValidationError", () => {
+  class U extends Base {
+    static schema = {
+      a: { type: String, beforeChecks: () => { throw new Error("before"); } },
+      b: { type: String, validate: () => { throw new Error("validate"); } },
+      c: { type: String, afterChecks: () => { throw new Error("after"); } },
+    };
+  }
+
+  const u = new U({ a: "x", b: "x", c: "x" }, { safe: true });
+  assert.equal(u.HAS_ERRORS, true);
+  assert.equal(u.ERRORS.size, 3);
+  for (const [key, message] of [["a", "before"], ["b", "validate"], ["c", "after"]]) {
+    const err = u.ERRORS.get(key);
+    assert.ok(err instanceof ValidationError);
+    assert.equal(err.message, message);
+    assert.equal(err.code, "VALIDATION_FAILED");
+    assert.deepEqual(err.path, [key]);
+    assert.equal(u.TRACE_TREE[key].code, "VALIDATION_FAILED");
+  }
+});
+
+test("ModelCoreError from hook with missing path is patched to current field", () => {
+  class U extends Base {
+    static schema = {
+      name: { type: String, afterChecks: () => { throw buildError(ValueError, "after fail", "hook", undefined, "ok", "x", "HOOK_FAIL"); } },
+    };
+  }
+  assert.throws(() => new U({ name: "Alice" }), (err) => {
+    assert.ok(err instanceof ValueError);
+    assert.equal(err.code, "HOOK_FAIL");
+    assert.deepEqual(err.path, ["name"]);
+    return true;
+  });
+});
+
+test("safe construction collects handler and hook errors with paths and trace tree", () => {
+  Base.addValidationHandler("rejectBad", (conf, value) => {
+    if (value === "bad") throw new Error("handler rejected");
+  });
+  try {
+    class U extends Base {
+      static schema = {
+        name: String,
+        age: { type: Number, min: 0 },
+        profile: { type: Object, keys: { role: String } },
+      };
+    }
+
+    const u = new U({ name: "bad", age: -5, profile: { role: "bad" } }, { safe: true });
+    assert.equal(u.HAS_ERRORS, true);
+    assert.equal(u.ERRORS.size, 3);
+    assert.equal(u.ERRORS.get("name").code, "VALIDATION_FAILED");
+    assert.equal(u.ERRORS.get("age").code, "VALUE_TOO_SMALL");
+    assert.equal(u.ERRORS.get("profile.role").code, "VALIDATION_FAILED");
+    assert.deepEqual(u.ERRORS.get("name").path, ["name"]);
+    assert.deepEqual(u.ERRORS.get("profile.role").path, ["profile", "role"]);
+    assert.equal(u.TRACE_TREE.name.code, "VALIDATION_FAILED");
+    assert.equal(u.TRACE_TREE.age.code, "VALUE_TOO_SMALL");
+    assert.equal(u.TRACE_TREE.profile.code, "VALIDATION_FAILED");
+    assert.equal("HAS_ERRORS" in u.toPlain(), false);
+    assert.equal("ERRORS" in u.toPlain(), false);
+    assert.equal("TRACE_TREE" in u.toPlain(), false);
+  } finally {
+    Base.removeValidationHandler("rejectBad");
+  }
+});
+
+test("update collects errors with safe:true and throws first error otherwise", () => {
+  class U extends Base {
+    static schema = { name: String, age: { type: Number, min: 0 }, city: String };
+  }
+  const u = new U({ name: "Alice", age: 10, city: "Rome" });
+
+  u.update({ age: -1, city: 123 }, { safe: true });
+  assert.equal(u.HAS_ERRORS, true);
+  assert.equal(u.ERRORS.size, 2);
+  assert.equal(u.ERRORS.get("age").code, "VALUE_TOO_SMALL");
+  assert.equal(u.ERRORS.get("city").code, "INVALID_TYPE");
+  assert.equal(u.age, 10);
+  assert.equal(u.city, "Rome");
+  assert.equal(u.TRACE_TREE.age.code, "VALUE_TOO_SMALL");
+  assert.equal(u.TRACE_TREE.city.code, "INVALID_TYPE");
+
+  let thrown;
+  try { u.update({ age: -2, city: 456 }); } catch (e) { thrown = e; }
+  assert.ok(thrown);
+  assert.equal(thrown.code, "VALUE_TOO_SMALL");
+  assert.deepEqual(thrown.path, ["age"]);
+  assert.equal(thrown, u.ERRORS.get("age"));
+});
+
+test("removeError clears individual errors and resets state when last is removed", () => {
+  class U extends Base {
+    static schema = { name: String, age: { type: Number, min: 0 } };
+  }
+  const u = new U({ name: "Alice", age: -5 }, { safe: true });
+  assert.equal(u.HAS_ERRORS, true);
+  u.removeError("unknown");
+  assert.equal(u.ERRORS.size, 1);
+  u.removeError("age");
+  assert.equal("HAS_ERRORS" in u, false);
+  assert.equal("ERRORS" in u, false);
+  assert.equal("TRACE_TREE" in u, false);
+  u.removeError("age");
+});
+
+test("successful update after safe failure clears error state", () => {
+  class U extends Base {
+    static schema = {
+      name: String,
+      age: { type: Number, min: 0 },
+      profile: { type: Object, keys: { role: String } },
+    };
+  }
+  const u = new U({ name: "Alice", age: -5, profile: { role: 123 } }, { safe: true });
+  assert.equal(u.HAS_ERRORS, true);
+  assert.equal(u.ERRORS.size, 2);
+
+  u.update({ age: 10, profile: { role: "admin" } }, { safe: true });
+  assert.equal("HAS_ERRORS" in u, false);
+  assert.equal("ERRORS" in u, false);
+  assert.equal("TRACE_TREE" in u, false);
+  assert.equal(u.age, 10);
+  assert.equal(u.profile.role, "admin");
+});
+
+test("setError and removeError are usable directly on instances", () => {
+  class U extends Base { static schema = { name: String }; }
+  const u = new U({ name: "Alice" });
+  assert.equal("HAS_ERRORS" in u, false);
+
+  u.setError(buildError(ValueError, "manual", "custom", "name", "ok", "bad", "MANUAL"));
+  assert.equal(u.HAS_ERRORS, true);
+  assert.equal(u.ERRORS.get("name").code, "MANUAL");
+
+  u.removeError("name");
+  assert.equal("HAS_ERRORS" in u, false);
+  assert.equal("ERRORS" in u, false);
+});
+
+test("direct container mutation clears existing errors via proxy handlers", () => {
+  class U extends Base {
+    static schema = {
+      profile: { type: Object, keys: { role: String } },
+      scores: { type: Map, keys: { a: Number } },
+    };
+  }
+  const u = new U({ profile: { role: "admin" }, scores: new Map([["a", 1]]) });
+
+  u.setError(buildError(ValueError, "bad role", "test", "profile.role", "admin", "x", "BAD_ROLE"));
+  u.setError(buildError(ValueError, "bad score", "test", "scores.a", 1, "x", "BAD_SCORE"));
+  assert.equal(u.ERRORS.size, 2);
+
+  u.profile.role = "viewer";
+  assert.equal(u.ERRORS.has("profile.role"), false);
+  assert.equal(u.ERRORS.has("scores.a"), true);
+
+  u.scores.set("a", 42);
+  assert.equal("HAS_ERRORS" in u, false);
+  assert.equal("TRACE_TREE" in u, false);
+});
+
+test("json() on safe-parsed instance excludes error-tracking fields", () => {
+  class U extends Base {
+    static schema = { name: String, age: { type: Number, min: 0 }, tags: { type: Array, default: [], values: String } };
+  }
+  const u = new U({ name: "Alice", age: -5, tags: ["a"] }, { safe: true });
+  assert.deepEqual(JSON.parse(u.json()), { name: "Alice", tags: ["a"] });
 });

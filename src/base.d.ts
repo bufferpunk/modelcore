@@ -16,6 +16,6 @@ export default class Base {
     setError(errObj: any, isNew?: boolean): void;
     removeError(path: string): void;
     private setProperties;
-    runValidate(confPassed: FieldConfig | Function, valuePassed: any, path: string, isNew: boolean): any;
+    runValidate(confPassed: FieldConfig | Function, valuePassed: any, path: string, isNew: boolean, hadErrors: boolean): any;
     private validateType;
 }
