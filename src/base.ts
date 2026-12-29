@@ -177,6 +177,7 @@ export default class Base {
   }
 
   removeError(path: string): void {
+    if (!this.HAS_ERRORS) return;
     if ("ERRORS" in this && this.ERRORS instanceof Map) {
       if (!this.ERRORS.has(path)) return;
       this.ERRORS.delete(path);

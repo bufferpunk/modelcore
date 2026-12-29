@@ -153,6 +153,8 @@ export default class Base {
         this.ERRORS.set(errObj?.path ? errObj?.path.join('.') : "", errObj);
     }
     removeError(path) {
+        if (!this.HAS_ERRORS)
+            return;
         if ("ERRORS" in this && this.ERRORS instanceof Map) {
             if (!this.ERRORS.has(path))
                 return;
