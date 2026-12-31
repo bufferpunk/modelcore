@@ -1,5 +1,7 @@
 import { Base, type FieldConfig, type BaseConstructor, type errorObject, ModelCoreError, ValueError, ImmutableObjectError, SchemaDefinitionError } from "../index.js";
 
+export const RAW_TARGET = Symbol("modelcore.raw");
+
 // ==================== HELPER FUNCTIONS ====================
 
 export function isNone(that: any): boolean { return that === undefined || that === null; }
@@ -49,6 +51,7 @@ export function createProxyHandler(ctor: typeof Base & BaseConstructor): ProxyHa
 
   return {
     get(target: any, key: string | symbol): any {
+      if (key === RAW_TARGET) return target;
       if (typeof key === 'symbol') return target[key];
       if (key === '__safeSet__') return (k: string, v: any) => { target[k] = v; }; // This naming is to avoid conflicts with user-defined properties. It's a private method for internal use. Call at your own risk.
       return target[key];

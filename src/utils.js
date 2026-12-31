@@ -1,4 +1,5 @@
 import { Base, ValueError, ImmutableObjectError, SchemaDefinitionError } from "../index.js";
+export const RAW_TARGET = Symbol("modelcore.raw");
 // ==================== HELPER FUNCTIONS ====================
 export function isNone(that) { return that === undefined || that === null; }
 export function isOptional(conf) { return conf.optional || conf.required === false || conf.type && conf.type.name === "Any"; }
@@ -35,6 +36,8 @@ export function createProxyHandler(ctor) {
     const immutable = !!(ctor.immutable);
     return {
         get(target, key) {
+            if (key === RAW_TARGET)
+                return target;
             if (typeof key === 'symbol')
                 return target[key];
             if (key === '__safeSet__')

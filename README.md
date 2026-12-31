@@ -578,10 +578,10 @@ Not a high performing machine, so performance will be better, the better the mac
 
 | Operation | Ops/sec |
 |---|---|---|
-| `construct + validate` (3 scalar fields) | ~570K |
-| `construct + validate` (5 fields incl. nested) | ~580K |
+| `construct + validate` (3 scalar fields) | ~ 570K |
+| `construct + validate` (5 fields incl. nested) | ~ 580K |
 | `Model.create()` factory | ~380K |
-| `bulk update validated fields` (partial 3/5 fields) | ~420K |
+| `bulk update validated fields` (partial 3/5 fields) | ~ 800K |
 
 Run the included benchmark yourself:
 

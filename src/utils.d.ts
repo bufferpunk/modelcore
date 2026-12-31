@@ -1,4 +1,5 @@
 import { Base, type FieldConfig, type BaseConstructor, type errorObject, ModelCoreError } from "../index.js";
+export declare const RAW_TARGET: unique symbol;
 export declare function isNone(that: any): boolean;
 export declare function isOptional(conf: FieldConfig): boolean;
 /**

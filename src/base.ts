@@ -22,12 +22,12 @@ import {
   createObjectHandler,
   createMapHandler,
   ValidationError,
-  Any
 } from "../index.js";
 import { parsePath } from "./errors.js";
-import { isOptional, setOwnEntry } from "./utils.js";
+import { isOptional, RAW_TARGET, setOwnEntry } from "./utils.js";
 
 const handlerCache = new WeakMap<Base, Map<string, ProxyHandler<any>>>();
+const rawOf = (value: Base): any => (value as any)[RAW_TARGET] ?? value;
 
 /**
  * Convert a value for `coerce: true`. Primitive wrappers are called without `new`:
@@ -131,13 +131,14 @@ export default class Base {
   json(): string { return JSON.stringify(this.toPlain(this)); }
 
   update(obj: Record<string, any>, parseConfig?: parserConfig, isNew: boolean = false): void {
-    const ctor = this.constructor as typeof Base & BaseConstructor;
+    const raw = rawOf(this);
+    const ctor = raw.constructor as typeof Base & BaseConstructor;
     try {
       if (!obj || typeof obj !== "object") throw TypeError("Input must be an object");
-      const hadErrors = ("HAS_ERRORS" in this && this.HAS_ERRORS);
-      this.setProperties(ctor.schema, obj as Record<string, any>, isNew, hadErrors);
-      if ("HAS_ERRORS" in this && this.HAS_ERRORS) {
-        const TRACE_TREE = this.toPlain(this);
+      const hadErrors = ("HAS_ERRORS" in raw && raw.HAS_ERRORS);
+      raw.setProperties(ctor.schema, obj as Record<string, any>, isNew, hadErrors);
+      if ("HAS_ERRORS" in raw && raw.HAS_ERRORS) {
+        const TRACE_TREE = raw.toPlain(raw);
         let firstError: ModelCoreError | null = null;
 
         for (const path of this.ERRORS.keys()) {
@@ -153,8 +154,7 @@ export default class Base {
           else { TRACE_TREE[pathParts[0] as any] = problem; }
         }
 
-        if (isNew) this.TRACE_TREE = TRACE_TREE;
-        else this.__safeSet__("TRACE_TREE", TRACE_TREE);
+        raw.TRACE_TREE = TRACE_TREE;
 
         throw firstError;
       }
@@ -164,32 +164,29 @@ export default class Base {
   }
 
   setError(errObj: any, isNew: boolean = false): void {
-    if (!isNew) {
-      this.__safeSet__("HAS_ERRORS", true);
-      if (!("ERRORS" in this)) this.__safeSet__("ERRORS", new Map<string, Error>());
-    }
-    else {
-      this.HAS_ERRORS = true;
-      if (!("ERRORS" in this)) this.ERRORS = new Map<string, Error>();
-    }
-    this.ERRORS.set(errObj?.path ? errObj?.path.join('.') : "", errObj);
+    const raw = rawOf(this);
+    raw.HAS_ERRORS = true;
+    if (!("ERRORS" in raw)) raw.ERRORS = new Map<string, Error>();
+    raw.ERRORS.set(errObj?.path ? errObj?.path.join('.') : "", errObj);
   }
 
   removeError(path: string): void {
-    if (!this.HAS_ERRORS) return;
-    if ("ERRORS" in this && this.ERRORS instanceof Map) {
-      if (!this.ERRORS.has(path)) return;
-      this.ERRORS.delete(path);
-      if (this.ERRORS.size === 0) {
-        delete this.ERRORS;
-        delete this.HAS_ERRORS;
-        if ("TRACE_TREE" in this) delete this.TRACE_TREE;
+    const raw = rawOf(this);
+    if (!raw.HAS_ERRORS) return;
+    if ("ERRORS" in raw && raw.ERRORS instanceof Map) {
+      if (!raw.ERRORS.has(path)) return;
+      raw.ERRORS.delete(path);
+      if (raw.ERRORS.size === 0) {
+        delete raw.ERRORS;
+        delete raw.HAS_ERRORS;
+        if ("TRACE_TREE" in raw) delete raw.TRACE_TREE;
       }
     }
   }
 
   private setProperties(schema: SchemaDefinition, data: Record<string, any>, isNew: boolean = false, hadErrors: boolean = false): void {
-    const ctor = this.constructor as typeof Base & BaseConstructor;
+    const raw = rawOf(this);
+    const ctor = raw.constructor as typeof Base & BaseConstructor;
     if (ctor.immutable && !isNew)
       throw buildError(
         ImmutableObjectError, `Cannot update immutable object of type ${ctor.name}`,
@@ -201,11 +198,10 @@ export default class Base {
       const conf = schema[key]!;
       const value = data[key];
       try {
-        const result = this.runValidate(conf, value, key, isNew, hadErrors);
-        if (isNew) this[key] = result;
-        else this.__safeSet__(key, result);
+        const result = raw.runValidate(conf, value, key, isNew, hadErrors);
+        raw[key] = result;
       } catch (e: any) {
-        this.setError(e, isNew);
+        raw.setError(e, isNew);
       }
     }
   }

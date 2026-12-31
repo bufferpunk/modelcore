@@ -1,7 +1,8 @@
-import { ModelCoreUnion, ModelCoreError, TypeValidationError, RequiredError, ImmutablePropertyError, ImmutableObjectError, RangeError, EnumValueError, SchemaDefinitionError, isNone, buildError, normalizeConf, createProxyHandler, createArrayHandler, createSetHandler, createObjectHandler, createMapHandler, ValidationError } from "../index.js";
+import { ModelCoreUnion, ModelCoreError, TypeValidationError, RequiredError, ImmutablePropertyError, ImmutableObjectError, RangeError, EnumValueError, SchemaDefinitionError, isNone, buildError, normalizeConf, createProxyHandler, createArrayHandler, createSetHandler, createObjectHandler, createMapHandler, ValidationError, } from "../index.js";
 import { parsePath } from "./errors.js";
-import { isOptional, setOwnEntry } from "./utils.js";
+import { isOptional, RAW_TARGET, setOwnEntry } from "./utils.js";
 const handlerCache = new WeakMap();
+const rawOf = (value) => value[RAW_TARGET] ?? value;
 /**
  * Convert a value for `coerce: true`. Primitive wrappers are called without `new`:
  * `new Number("1")` is a boxed object that fails `===` and `typeof` checks.
@@ -96,14 +97,15 @@ export default class Base {
     }
     json() { return JSON.stringify(this.toPlain(this)); }
     update(obj, parseConfig, isNew = false) {
-        const ctor = this.constructor;
+        const raw = rawOf(this);
+        const ctor = raw.constructor;
         try {
             if (!obj || typeof obj !== "object")
                 throw TypeError("Input must be an object");
-            const hadErrors = ("HAS_ERRORS" in this && this.HAS_ERRORS);
-            this.setProperties(ctor.schema, obj, isNew, hadErrors);
-            if ("HAS_ERRORS" in this && this.HAS_ERRORS) {
-                const TRACE_TREE = this.toPlain(this);
+            const hadErrors = ("HAS_ERRORS" in raw && raw.HAS_ERRORS);
+            raw.setProperties(ctor.schema, obj, isNew, hadErrors);
+            if ("HAS_ERRORS" in raw && raw.HAS_ERRORS) {
+                const TRACE_TREE = raw.toPlain(raw);
                 let firstError = null;
                 for (const path of this.ERRORS.keys()) {
                     const problem = this.ERRORS.get(path);
@@ -122,10 +124,7 @@ export default class Base {
                         TRACE_TREE[pathParts[0]] = problem;
                     }
                 }
-                if (isNew)
-                    this.TRACE_TREE = TRACE_TREE;
-                else
-                    this.__safeSet__("TRACE_TREE", TRACE_TREE);
+                raw.TRACE_TREE = TRACE_TREE;
                 throw firstError;
             }
         }
@@ -135,35 +134,31 @@ export default class Base {
         }
     }
     setError(errObj, isNew = false) {
-        if (!isNew) {
-            this.__safeSet__("HAS_ERRORS", true);
-            if (!("ERRORS" in this))
-                this.__safeSet__("ERRORS", new Map());
-        }
-        else {
-            this.HAS_ERRORS = true;
-            if (!("ERRORS" in this))
-                this.ERRORS = new Map();
-        }
-        this.ERRORS.set(errObj?.path ? errObj?.path.join('.') : "", errObj);
+        const raw = rawOf(this);
+        raw.HAS_ERRORS = true;
+        if (!("ERRORS" in raw))
+            raw.ERRORS = new Map();
+        raw.ERRORS.set(errObj?.path ? errObj?.path.join('.') : "", errObj);
     }
     removeError(path) {
-        if (!this.HAS_ERRORS)
+        const raw = rawOf(this);
+        if (!raw.HAS_ERRORS)
             return;
-        if ("ERRORS" in this && this.ERRORS instanceof Map) {
-            if (!this.ERRORS.has(path))
+        if ("ERRORS" in raw && raw.ERRORS instanceof Map) {
+            if (!raw.ERRORS.has(path))
                 return;
-            this.ERRORS.delete(path);
-            if (this.ERRORS.size === 0) {
-                delete this.ERRORS;
-                delete this.HAS_ERRORS;
-                if ("TRACE_TREE" in this)
-                    delete this.TRACE_TREE;
+            raw.ERRORS.delete(path);
+            if (raw.ERRORS.size === 0) {
+                delete raw.ERRORS;
+                delete raw.HAS_ERRORS;
+                if ("TRACE_TREE" in raw)
+                    delete raw.TRACE_TREE;
             }
         }
     }
     setProperties(schema, data, isNew = false, hadErrors = false) {
-        const ctor = this.constructor;
+        const raw = rawOf(this);
+        const ctor = raw.constructor;
         if (ctor.immutable && !isNew)
             throw buildError(ImmutableObjectError, `Cannot update immutable object of type ${ctor.name}`, ctor.name, "", null, data, "IMMUTABLE_CLASS_UPDATE");
         for (const key in schema) {
@@ -172,14 +167,11 @@ export default class Base {
             const conf = schema[key];
             const value = data[key];
             try {
-                const result = this.runValidate(conf, value, key, isNew, hadErrors);
-                if (isNew)
-                    this[key] = result;
-                else
-                    this.__safeSet__(key, result);
+                const result = raw.runValidate(conf, value, key, isNew, hadErrors);
+                raw[key] = result;
             }
             catch (e) {
-                this.setError(e, isNew);
+                raw.setError(e, isNew);
             }
         }
     }

@@ -8,6 +8,8 @@ All notable changes to this project will be documented in this file.
 
 - A field type of `Any` now is assumed not required by default, so that `Any` fields can be omitted without throwing a `RequiredError`. This allows `Any` to be used as a "catch-all" field for optional values.
 
+- Updation going through proxies which slowed down performance has been removed. Now updation goes through a raw object which is faster and more efficient. This change has improved the performance of the library significantly (2x faster).
+
 ### Removed
 
 - Unnecessary bottlenecks in benchmarks that weren't relevant to the actual performance of the library. The benchmark now measures only the time taken to construct and validate a model, or to update validated fields, without any extra overhead.
