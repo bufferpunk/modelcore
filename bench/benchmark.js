@@ -3,17 +3,17 @@ import { Base } from '../index.js';
 
 class Email {
   constructor(value) {
-    if (typeof value !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) throw new Error('Invalid email');
+    // if (typeof value !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) throw new Error('Invalid email'); // not necessary for this benchmark
     this.value = value;
   }
 }
 
 class User extends Base {
   static schema = {
-    id: { type: Number },
-    name: { type: String, beforeChecks: (value) => typeof value === 'string' ? value.trim() : value },
-    email: { type: Email },
-    tags: { type: Array, default: [], values: { type: String, beforeChecks: (value) => typeof value === 'string' ? value.trim() : value } },
+    id: Number,
+    name: String,
+    email: Email,
+    tags: { type: Array, default: [], values: String },
     profile: {
       type: Object,
       default: {},

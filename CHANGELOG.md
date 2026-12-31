@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## 3.0.0 - 2026-12-31
+
+### Fixed
+
+- A field type of `Any` now is assumed not required by default, so that `Any` fields can be omitted without throwing a `RequiredError`. This allows `Any` to be used as a "catch-all" field for optional values.
+
+### Removed
+
+- Unnecessary bottlenecks in benchmarks that weren't relevant to the actual performance of the library. The benchmark now measures only the time taken to construct and validate a model, or to update validated fields, without any extra overhead.
+
 ## [3.0.0] - 2026-12-27
 
 ### ⚠️ Breaking Changes

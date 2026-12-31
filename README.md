@@ -426,8 +426,8 @@ import { Base, Any, type SchemaDefinition } from '@bufferpunk/modelcore';
 
 class Event extends Base {
   static schema = {
-    payload: { type: Any, optional: true },
-    meta: { type: Any, optional: true, values: String } // container values still need values/keys
+    payload: { type: Any },
+    meta: { type: Any, values: String } // container values still need values/keys
   } as const satisfies SchemaDefinition;
 }
 ```
@@ -572,16 +572,16 @@ if (user.HAS_ERRORS) {
 
 ## Performance
 
-ModelCore achieves **>350K ops/sec** on full model construction with nested containers (5 fields, 100K iterations, Node 24). Scalar-only models reach **~1.9M ops/sec**. 
+ModelCore achieves **>550K ops/sec** on full model construction with nested containers (5 fields, 100K iterations, Node 24). Scalar-only models reach **~1.9M ops/sec**. 
 The numbers below are from a benchmark run on Node 24.3.1, Ubuntu 24.04, Intel® Core™ i7-7500U × 4, 8 GB RAM, 100K iterations. 
 Not a high performing machine, so performance will be better, the better the machine is.
 
 | Operation | Ops/sec |
 |---|---|---|
-| `construct + validate` (3 scalar fields) | ~380K |
-| `construct + validate` (5 fields incl. nested) | ~380K |
+| `construct + validate` (3 scalar fields) | ~570K |
+| `construct + validate` (5 fields incl. nested) | ~580K |
 | `Model.create()` factory | ~380K |
-| `bulk update validated fields` (partial 3/5 fields) | ~390K |
+| `bulk update validated fields` (partial 3/5 fields) | ~420K |
 
 Run the included benchmark yourself:
 

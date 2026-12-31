@@ -1,6 +1,7 @@
 import { Base, ValueError, ImmutableObjectError, SchemaDefinitionError } from "../index.js";
 // ==================== HELPER FUNCTIONS ====================
 export function isNone(that) { return that === undefined || that === null; }
+export function isOptional(conf) { return conf.optional || conf.required === false || conf.type && conf.type.name === "Any"; }
 /**
  * Store an open-record entry as an own data property. Plain assignment treats a
  * "__proto__" key (which JSON.parse creates as an own key) as the prototype setter,

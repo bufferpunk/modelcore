@@ -3,6 +3,7 @@ import { Base, type FieldConfig, type BaseConstructor, type errorObject, ModelCo
 // ==================== HELPER FUNCTIONS ====================
 
 export function isNone(that: any): boolean { return that === undefined || that === null; }
+export function isOptional(conf: FieldConfig): boolean { return conf.optional || conf.required === false || conf.type && conf.type.name === "Any"; }
 
 /**
  * Store an open-record entry as an own data property. Plain assignment treats a

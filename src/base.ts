@@ -21,10 +21,11 @@ import {
   createSetHandler,
   createObjectHandler,
   createMapHandler,
-  ValidationError
+  ValidationError,
+  Any
 } from "../index.js";
 import { parsePath } from "./errors.js";
-import { setOwnEntry } from "./utils.js";
+import { isOptional, setOwnEntry } from "./utils.js";
 
 const handlerCache = new WeakMap<Base, Map<string, ProxyHandler<any>>>();
 
@@ -332,7 +333,7 @@ export default class Base {
     if (conf.beforeChecks && typeof conf.beforeChecks === "function") {
       try {
         const newVal = conf.beforeChecks(value);
-        if (!isNone(newVal) || conf.optional) value = newVal;
+        if (!isNone(newVal) || isOptional(conf)) value = newVal;
       } catch (e: any) {
         if (!(e.constructor.prototype instanceof ModelCoreError))
           throw buildError(ValidationError, e.message || `Validation failed at '${path}'`, this.constructor.name, path, conf.type, value, "VALIDATION_FAILED");
@@ -346,7 +347,7 @@ export default class Base {
     if (isNone(value)) {
       if (!isNone(conf.default)) value = typeof conf.default === 'function' ? conf.default() : conf.default;
       if (isNone(value)) {
-        if (conf.optional || conf.required === false) return { conf, value };
+        if (isOptional(conf)) return { conf, value };
         if (conf.required === true || conf.optional === false || ctor.autorequire || ctor.autorequire === undefined)
           throw buildError(RequiredError, `Missing required property at '${path}'`, this.validateType, path, conf.type, value, "REQUIRED_PROPERTY_MISSING");
         return { conf, value };
@@ -399,7 +400,7 @@ export default class Base {
     if (conf.afterChecks && typeof conf.afterChecks === "function") {
       try {
         const newVal = conf.afterChecks(value);
-        if (!isNone(newVal) || conf.optional) value = newVal;
+        if (!isNone(newVal) || isOptional(conf)) value = newVal;
       } catch (e: any) {
         if (!(e.constructor.prototype instanceof ModelCoreError))
           throw buildError(ValidationError, e.message || `Validation failed at '${path}'`, this.constructor.name, path, conf.type, value, "VALIDATION_FAILED");

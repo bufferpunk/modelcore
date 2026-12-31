@@ -1,6 +1,6 @@
 import { ModelCoreUnion, ModelCoreError, TypeValidationError, RequiredError, ImmutablePropertyError, ImmutableObjectError, RangeError, EnumValueError, SchemaDefinitionError, isNone, buildError, normalizeConf, createProxyHandler, createArrayHandler, createSetHandler, createObjectHandler, createMapHandler, ValidationError } from "../index.js";
 import { parsePath } from "./errors.js";
-import { setOwnEntry } from "./utils.js";
+import { isOptional, setOwnEntry } from "./utils.js";
 const handlerCache = new WeakMap();
 /**
  * Convert a value for `coerce: true`. Primitive wrappers are called without `new`:
@@ -308,7 +308,7 @@ export default class Base {
         if (conf.beforeChecks && typeof conf.beforeChecks === "function") {
             try {
                 const newVal = conf.beforeChecks(value);
-                if (!isNone(newVal) || conf.optional)
+                if (!isNone(newVal) || isOptional(conf))
                     value = newVal;
             }
             catch (e) {
@@ -326,7 +326,7 @@ export default class Base {
             if (!isNone(conf.default))
                 value = typeof conf.default === 'function' ? conf.default() : conf.default;
             if (isNone(value)) {
-                if (conf.optional || conf.required === false)
+                if (isOptional(conf))
                     return { conf, value };
                 if (conf.required === true || conf.optional === false || ctor.autorequire || ctor.autorequire === undefined)
                     throw buildError(RequiredError, `Missing required property at '${path}'`, this.validateType, path, conf.type, value, "REQUIRED_PROPERTY_MISSING");
@@ -382,7 +382,7 @@ export default class Base {
         if (conf.afterChecks && typeof conf.afterChecks === "function") {
             try {
                 const newVal = conf.afterChecks(value);
-                if (!isNone(newVal) || conf.optional)
+                if (!isNone(newVal) || isOptional(conf))
                     value = newVal;
             }
             catch (e) {

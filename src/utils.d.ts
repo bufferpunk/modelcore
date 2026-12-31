@@ -1,5 +1,6 @@
 import { Base, type FieldConfig, type BaseConstructor, type errorObject, ModelCoreError } from "../index.js";
 export declare function isNone(that: any): boolean;
+export declare function isOptional(conf: FieldConfig): boolean;
 /**
  * Store an open-record entry as an own data property. Plain assignment treats a
  * "__proto__" key (which JSON.parse creates as an own key) as the prototype setter,
