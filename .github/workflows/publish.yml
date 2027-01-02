@@ -22,3 +22,35 @@ jobs:
 
       - run: npm ci
       - run: npm publish
+
+      - name: Open compatibility issue in prisma-modelcore
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.PRISMA_MODELCORE_ISSUE_TOKEN }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          repo="bufferpunk/prisma-modelcore"
+          title="chore(deps): validate against @bufferpunk/modelcore v${version}"
+
+          existing="$(gh issue list --repo "$repo" --state open \
+            --search "\"$title\" in:title" \
+            --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            echo "Issue already exists: #$existing"
+            exit 0
+          fi
+
+          body="$(cat <<EOF
+          A new release of @bufferpunk/modelcore is available: **v${version}**.
+
+          Release: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${GITHUB_REF_NAME}
+
+          TODO:
+          - [ ] Let the lockfile resolve the current latest version with npm install
+          - [ ] Run npm run build and npm test
+          - [ ] Check generated models overall behavior
+          - [ ] Open a follow-up PR if compatibility or docs need updates
+          EOF
+          )"
+
+          gh issue create --repo "$repo" --title "$title" --body "$body"
